@@ -45,7 +45,7 @@ Dec 25 work included case safeguards, speech formatting, timing instrumentation 
 2. In experimental LiveKit, interrupt with “Kitna baaki hai?” Verify playback stops and explain_outstanding_amount keeps PG-1042. Ask “Saboot dikhao” and open the credit. Check get_evidence_chain.
 3. Say “Draft banao”. Verify prepare_recovery_draft produces editable text only. Say “Case 1043” then “Draft banao”. Verify the missing statement request and no amount or draft. Ask “List all open” to test list_open_obligations.
 4. Record expected and observed tool names for every turn including failures. Report exact matches / all turns. Browser console reports thinking-to-speaking state intervals and push-to-talk stop-to-playback. These are different from acoustic end-to-end latency. Measure microphone-end to first audible reply separately using a consented recording.
-5. Test a single synthetic English PDF containing a refund promise and statement with matching references and account, coverage dates, credit amount and dates. Open each extracted source page. Uploaded data is review-only, limited to one credit. Confidence threshold 0.90 is a review heuristic. Page coordinates are displayed as metadata. At most ten uploads remain in memory until eviction or API shutdown.
+5. Select Document AI → Mock extraction → Promise + statement to reproduce ₹999. Open the source links, then select Promise only to verify abstention. The mock supplies synthetic fields without reading the PDFs. Cached live extraction reads local results only. Arbitrary file uploads are disabled for this synthetic demo.
 
 Run .venv\Scripts\python -m pytest -q, npm.cmd test (Chrome required), npm.cmd run build. Browser tests force keyless mode. Screenshots are in output/playwright/voice-*.png.
 

@@ -64,10 +64,6 @@ def run(req,action,upload=None):
     if tool=="list_open_obligations" and case!="upload":
         result=run(Request(text="1042"),Action(tool="investigate_refund"))
         answer=f"केस 1042 में {money(result['due'])} बाकी हैं। केस 1043 की स्टेटमेंट चाहिए।"
-    elif case=="upload":
-        answer="निकाली गई जानकारी की पुष्टि के लिए मूल दस्तावेज़ जाँचें। अभी बकाया तय नहीं है।"
-        status="AMBIGUOUS" if verified else "INSUFFICIENT_EVIDENCE"
-        due=None
     elif not verified:
         answer="इस केस का पूरा बैंक स्टेटमेंट नहीं है। सही खाते का स्टेटमेंट दीजिए। अभी बकाया या देरी की पुष्टि नहीं कर सकती।"
     elif not due:

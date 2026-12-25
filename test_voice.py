@@ -31,8 +31,9 @@ def test_invalid():
     with pytest.raises(ValidationError):Action(tool="investigate_refund",amount=0)
 
 def test_provenance():
-    g=build({"result":{"promise_inr":"2499.00"},"annotations":{"promise_inr":{"confidence":.98,"sources":[{"page_num":2}]}}})
-    assert g.nodes["promise"]["annotation"]["sources"][0]["page_num"]==2
+    from documents import mock
+    g=build(mock("promise"))
+    assert g.nodes["promise"]["annotation"]["sources"][0]["page_num"]==1
     assert run(Request(case="upload",text="draft"),choose("draft"),g)["due"] is None
 
 def test_worker_tool_sequence(monkeypatch):

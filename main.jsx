@@ -22,7 +22,7 @@ function Signal({level}){
 function App(){
  const [config,setConfig]=useState({}),[mode,setMode]=useState('text'),[phase,state]=useState('Ready'),[log,update]=useState([]),[fact,show]=useState(null),[error,warn]=useState(''),[text,type]=useState(''),[level,meter]=useState(0),[draft,edit]=useState(''),[source,inspect]=useState(null)
  const [partial,caption]=useState("")
- const live=useRef({}),ref=useRef(),scroll=useRef(),dialog=useRef(),file=useRef()
+ const live=useRef({}),ref=useRef(),scroll=useRef(),dialog=useRef(),[docMode,setDocMode]=useState("mock")
  const context=useRef({case:'PG-1042',offer:false,document:''})
  useEffect(()=>{fetch('/api/config').then(r=>r.json()).then(c=>{setConfig(c);setMode(c.single?'ptt':c.realtime?'live':c.voice?'clip':'text')}).catch(()=>warn('Start the local API on port 8000.'));return ()=>end()},[])
  useEffect(()=>{if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[log])
@@ -144,14 +144,17 @@ function App(){
    }
   }catch(e){if(a===live.current)fail(e)}
  }
- async function upload(e){
-  const pdf=e.target.files[0];if(!pdf)return
-  e.target.value='';state('Reading PDF');warn('')
-  const form=new FormData();form.append('file',pdf)
-  try{const data=await post('documents',form);context.current={case:'upload',document:data.document,offer:false};show(null);edit('');await ask('Show evidence')}catch(e){fail(e)}
+ async function documents(statement){
+  state('Reading PDFs');warn('');show(null);edit('');update([]);inspect(null)
+  context.current={case:'unresolved',document:'',offer:false}
+  try{
+   const data=await post('documents?mode='+docMode+'&statement='+statement,{})
+   context.current={case:'upload',document:data.document,offer:false}
+   receive({...data,text:'Document AI · '+data.origin});state('Ready')
+  }catch(e){fail(e)}
  }
  const busy=phase!=='Ready',voice=!!(live.current.room||live.current.rec)
- return <><header><strong><AudioLines/>PaisaGraph</strong><span>{context.current.case==='upload'?'Uploaded PDF':'Synthetic case'} · {config.voice?'Sarvam AI':'Local text demo'}</span></header>
+ return <><header><strong><AudioLines/>PaisaGraph</strong><span>{context.current.case==='upload'?'Document AI · '+docMode:'Synthetic case'} · {config.voice?'Sarvam AI':'Local text demo'}</span></header>
  <main><section>
  <div className="top"><span>Conversation</span><select aria-label="Conversation mode" value={mode} disabled={busy||config.single} onChange={e=>setMode(e.target.value)}>
  <option value="live" disabled={!config.realtime}>LiveKit conversation</option><option value="clip" disabled={!config.voice}>Saaras v4 · Transcript only</option><option value="ptt" disabled={!config.voice}>Push-to-talk</option><option value="text">Text only</option></select></div>
@@ -173,9 +176,13 @@ function App(){
  <div className="gap"><Link2Off/>{fact.due===null?'More evidence needed':'Remaining refund'} <strong>{fact.value}</strong></div>
  {draft!==''||fact.draft?<><textarea aria-label="Recovery draft" value={draft} onChange={e=>edit(e.target.value)}/><button onClick={()=>navigator.clipboard.writeText(draft).then(()=>warn('Copied. Nothing sent.')).catch(()=>warn('Select the draft to copy manually.'))}><Copy/>Copy draft</button></>:fact.due>0&&<button disabled={busy} onClick={()=>ask('Prepare recovery draft')}>Prepare recovery draft</button>}
  </>}
- {config.voice&&<><input hidden type="file" accept="application/pdf" ref={file} onChange={upload}/><button disabled={busy} onClick={()=>file.current.click()}><Paperclip/>Send case PDF to Sarvam</button></>}
+ {!config.single&&<div><label>Document AI <select disabled={busy} value={docMode} onChange={e=>{setDocMode(e.target.value);if(context.current.case==='upload'){show(null);edit('');update([]);context.current={case:'unresolved',offer:false,document:''}}}}>
+ <option value="mock">Mock extraction</option><option value="cached">Cached live extraction</option></select></label>
+ <button disabled={busy} onClick={()=>documents(true)}><Paperclip/>Promise + statement</button>
+ <button disabled={busy} onClick={()=>documents(false)}>Promise only</button></div>}
+
  </aside></main>
  <dialog ref={dialog}><button aria-label="Close" onClick={()=>dialog.current.close()}><X/></button><h2>{source?.label} · {source?.value}</h2><p>{source?.source}</p>
- {source?.annotation&&<><p>Confidence {source.annotation.confidence}</p>{source.annotation.sources.map((s,i)=><p key={i}><a target="_blank" rel="noreferrer" href={'/api/source/'+context.current.document+'#page='+s.page_num}>Open page {s.page_num}</a> · {s.bbox_norm?.join(', ')}</p>)}</>}</dialog></>
+ {source?.annotation&&<><p>Confidence {source.annotation.confidence}</p>{source.annotation.sources.map((s,i)=><p key={i}><a target="_blank" rel="noreferrer" href={'/api/source/'+context.current.document+'/'+source.role+'#page='+s.page_num}>Open page {s.page_num}</a> · {s.bbox_norm?.join(', ')}</p>)}</>}</dialog></>
 }
 createRoot(document.getElementById('root')).render(<App/>)

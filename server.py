@@ -6,7 +6,8 @@ from fastapi.responses import Response
 from sarvamai import SarvamAI
 from livekit import api
 from engine import Request, Action, choose, run
-from documents import extract
+from documents import extract, mock, pdf, build
+from typing import Literal
 from engine import resolve
 from speech import spoken
 import logging
@@ -121,20 +122,22 @@ def voice(file:UploadFile,case:str,offer:bool=False,document:str=""):
     return dict(**result,transcription=clip["origin"],audio=audio,text=t)
 
 @app.post("/api/documents")
-def ingest(file:UploadFile):
-    c=client()
-    data=file.file.read(8000001)
-    if len(data)>8000000 or not data.startswith(b"%PDF"):raise HTTPException(400,"Choose a PDF up to 8 MB.")
-    try:g=extract(c,data)
-    except Exception as exc:
-        log_error("documents",exc)
-        raise HTTPException(422,"Could not verify this PDF. Check the promise, account, reference and statement coverage.")
+def ingest(mode:Literal["mock","cached"],statement:bool=True):
+    load=mock if mode=="mock" else extract
+    try:
+        graph=build(load("promise"),load("statement") if statement else None)
+    except FileNotFoundError:
+        raise HTTPException(404,"Live Document AI results are not cached yet.")
+    except (ValueError,KeyError,TypeError):
+        raise HTTPException(422,"Check the source fields and confidence. Balance withheld.")
     token=secrets.token_hex(24)
     if len(uploads)>=10:uploads.pop(next(iter(uploads)))
-    uploads[token]=(g,data)
-    return dict(document=token)
+    uploads[token]=(graph,statement)
+    result=run(Request(case="upload",text="refund"),Action(tool="investigate_refund"),graph)
+    return dict(**result,document=token,origin=mode)
 
-@app.get("/api/source/{token}")
-def source(token:str):
-    if token not in uploads:raise HTTPException(404)
-    return Response(uploads[token][1],media_type="application/pdf",headers={"Cache-Control":"no-store"})
+@app.get("/api/source/{token}/{role}")
+def source(token:str,role:Literal["promise","statement"]):
+    if token not in uploads or (role=="statement" and not uploads[token][1]):
+        raise HTTPException(404)
+    return Response(pdf(role),media_type="application/pdf",headers={"Cache-Control":"no-store"})

@@ -21,7 +21,7 @@ PaisaGraph helps people in India answer three questions by voice. Who owes me mo
 | Conversation workspace | React and Vite interface with start/end controls, audio levels, transcript, text fallback, evidence panel and editable draft | Browser tests covered text mode. Microphone, playback and interruption still need live tests. |
 | Case memory | The active case and most recent draft offer carry across turns | No durable conversation history or cross-device resume |
 | Reconciliation | Python calculates integer paise from an in-memory NetworkX graph. PG-1042 gives ₹999. PG-1043 abstains. | Two synthetic cases. General matching and duplicate-allocation prevention remain open. |
-| Evidence | Synthetic source details open from the case panel. The PDF path preserves returned confidence, page and bounding-box metadata. | One combined English PDF and one credit. Uploaded results remain under review. No region overlay yet. |
+| Evidence | Synthetic source details open from the case panel. The PDF path preserves returned confidence, page and bounding-box metadata. | Two separate synthetic PDFs, one credit. Live extraction pending. No region overlay yet. |
 | Voice and text | FastAPI shares case logic between typed requests, recorded clips and a LiveKit worker | Keyless text uses pattern matching and templates. Push-to-talk records up to 28 seconds and requires manual turn-taking. |
 | Architecture | One-page HLD, twelve-page LLD and combined PDF | These describe the target system. Most infrastructure is still planned. |
 
@@ -145,4 +145,14 @@ Auto detected hi-IN for both. Keep unknown as default. Offline replay returned P
 
 One real microphone turn on synthetic PG-1042. Saaras 1433 ms, 105B routing 1160 ms, NetworkX 6.313 ms, Bulbul 2293 ms. Correct investigate_refund and ₹999. Stop click to estimated first non-silent browser output 5246 ms using AudioContext output timestamp and amplitude threshold 0.005. This is one observation, not an acoustic measurement. No retries. Private screen state and 10.08 second reply WAV excluded from Git.
 
-36 offline Python tests passed, including one-use guard. Chrome keyless layouts and mocked capture passed. Production build passed with LiveKit chunk warning.
+36 offline Python tests passed at the voice checkpoint, including one-use guard. Chrome keyless layouts and mocked capture passed. Production build passed with LiveKit chunk warning.
+
+## Current handoff · Document AI (product 4 of 10)
+
+**Mock only. No Document AI requests made.** Two one-page English PDFs are in [promise](fixtures/promise.pdf) and [statement](fixtures/statement.pdf). Separate schemas and jobs. Mock field responses give 249900 − 150000 = 99900 paise. The matching rule requires approved status, INR, identical account and reference, CR direction, date coverage and sourced fields at confidence ≥ 0.90. Promise only returns no amount, nodes or draft.
+
+- Offline check with `.venv\Scripts\python documents.py` or use the Document AI mock controls. Browser actions never submit extraction jobs. Synthetic files replace arbitrary uploads.
+- Next session must obtain explicit approval for two Basic Extract submissions (₹1/page, estimated ₹2 before tax). Only after approval run `.venv\Scripts\python documents.py --live` once. Uses SARVAM_API_KEY from .env. No automatic retries. Job IDs and responses stay in ignored .cache/doc-ai. Never remove job markers to retry an uncertain submission.
+- Verify raw fields, page links, computed balance and promise-only abstention using Cached live extraction. Record actual cost and failures. No paid fallback. Do not push without approval.
+
+44 Python tests passed. Chrome passed both mock paths at 1440, 390 and 320 px. Production build passed with LiveKit chunk warning.

@@ -1,46 +1,124 @@
-import time,re
+"""Two independent one-page synthetic sources. Only the explicit CLI can submit."""
+import hashlib
+import json
+import re
+import time
 from datetime import date
+from pathlib import Path
 import networkx as nx
 
-def extract(c,data):
-    fields=["promise_inr","promised_account","refund_ref","promise_date","due_date","statement_account","start_date","end_date","credit_ref","credit_inr","credit_date"]
-    schema={"type":"object","properties":{k:{"type":"string","description":k.replace("_"," ")+(" as YYYY-MM-DD" if k.endswith("date") else " as digits with optional decimal paise" if k.endswith("inr") else "")} for k in fields}}
-    import json
-    job=c.doc_ai.extract(file=[("case.pdf",data,"application/pdf")],schema=json.dumps(schema),language="en-IN")
-    for _ in range(30):
-        status=c.doc_ai.get_status(job_id=job.job_id).status
-        if status=="completed":break
-        if status in {"failed","rejected","partially_completed"}:raise ValueError()
-        time.sleep(2)
-    else:raise TimeoutError()
-    res=c.doc_ai.get_results(job_id=job.job_id)
-    return build(res.model_dump() if hasattr(res,"model_dump") else res.dict())
+ROOT = Path(__file__).resolve().parent
+CACHE = ROOT / ".cache" / "doc-ai"
+FIELDS = {
+    "promise": dict(account="Account ID", ref="Refund reference", approved="Status",
+                    promised="Promise date", due="Due date", amount="Promised refund"),
+    "statement": dict(account="Account ID", ref="Refund reference", direction="Direction",
+                      start="Statement start", end="Statement end", posted="Posting date", amount="Credit amount"),
+}
+MOCK = {
+    "promise": dict(account="DEMO-4082", ref="PG-1042", approved="APPROVED",
+                    promised="2026-10-13", due="2026-10-18", amount="2499.00", currency="INR"),
+    "statement": dict(account="DEMO-4082", ref="PG-1042", direction="CR", start="2026-10-12",
+                      end="2026-10-20", posted="2026-10-16", amount="1500.00", currency="INR"),
+}
 
-def build(body):
-    v,a=body["result"],body["annotations"]
-    def fact(k):
-        f=a[k]
-        if f.get("confidence") is None or f["confidence"]<0.9 or not f.get("sources"):raise ValueError()
-        if not str(v[k] or "").strip():raise ValueError()
-        return str(v[k])
-    def day(k):return date.fromisoformat(fact(k))
-    def amount(k):
-        x=fact(k)
-        if not re.fullmatch(r"\d{1,10}(\.\d{1,2})?",x):raise ValueError()
-        i,_,p=x.partition(".")
-        return int(i)*100+int(p.ljust(2,"0"))
+def pdf(role):
+    return (ROOT / "fixtures" / (role+".pdf")).read_bytes()
+
+def schema(role):
+    props={}
+    for k,label in FIELDS[role].items():
+        if k=="amount":
+            label+=" as digits with two decimal places, no currency or commas"
+        elif k in {"promised","due","posted","start","end"}:
+            label+=" as YYYY-MM-DD"
+        props[k]={"type":"string","description":label}
+    props["currency"]={"type":"string","description":"Currency code printed beside amount"}
+    return json.dumps({"type":"object","properties":props})
+
+def mock(role):
+    values=MOCK[role].copy()
+    return {"result":values,"annotations":{k:{"confidence":.99,"sources":[
+        {"filename":role+".pdf","page_num":1}]} for k in values}}
+
+def extract(role,client=None):
+    data=pdf(role)
+    spec=schema(role)
+    key=hashlib.sha256(b"basic-en-v1"+spec.encode()+data).hexdigest()
+    path=CACHE/(key+".json")
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf8"))
+    if client is None:
+        raise FileNotFoundError("No live result cached")
+    CACHE.mkdir(parents=True,exist_ok=True)
+    job=path.with_suffix(".job")
+    options={"max_retries":0}
+    if not job.exists():
+        with job.open("x") as f:
+            response=client.doc_ai.extract(file=[(role+".pdf",data,"application/pdf")],
+                schema=spec,language="en-IN",mode="basic",idempotency_key=key,request_options=options)
+            f.write(response.job_id)
+    jid=job.read_text().strip()
+    if not jid:
+        raise RuntimeError("Submission uncertain. Check dashboard before resubmitting.")
+    for _ in range(30):
+        status=client.doc_ai.get_status(job_id=jid,request_options=options).status
+        if status=="completed":
+            body=client.doc_ai.get_results(job_id=jid,request_options=options).model_dump()
+            path.write_text(json.dumps(body,default=str),encoding="utf8")
+            return body
+        if status in {"failed","rejected","partially_completed"}:
+            raise ValueError(status)
+        time.sleep(2)
+    raise TimeoutError("Job saved for polling")
+
+def build(promise,statement=None):
     g=nx.DiGraph()
-    def add(id,label,k):
-        amt=amount(k)
-        if not amt:raise ValueError()
-        g.add_node(id,label=label,amount=amt,source=f"{k} · {fact(k)} INR",annotation=a[k])
-    add("promise","Refund promise","promise_inr")
+    def read(role,body):
+        fields=body["result"]
+        annotations=body["annotations"]
+        for k in [*FIELDS[role],"currency"]:
+            a=annotations[k]
+            if not (isinstance(fields[k],str) and fields[k].strip() and
+                    type(a["confidence"]) in (float,int) and .9<=a["confidence"]<=1 and
+                    a["sources"] and all(s["page_num"]==1 and s["filename"]==role+".pdf" for s in a["sources"])):
+                raise ValueError(k)
+        if fields["currency"]!="INR" or not re.fullmatch(r"[0-9]{1,10}(?:[.][0-9]{1,2})?",fields["amount"]):
+            raise ValueError("amount")
+        rupees,_,fraction=fields["amount"].partition(".")
+        amount=int(rupees)*100+int(fraction.ljust(2,"0"))
+        if not amount:raise ValueError("zero")
+        node="promise" if role=="promise" else "credit"
+        g.add_node(node,label="Refund promise" if node=="promise" else "Statement credit",
+            amount=amount,source=f"{role}.pdf · {fields['ref']} · {fields['account']}",
+            role=role,annotation=annotations["amount"])
+        return fields
+
+    p=read("promise",promise)
     g.add_edge("promise","obligation",relation="CREATES")
-    try:
-        if (fact("promised_account")==fact("statement_account") and fact("refund_ref")==fact("credit_ref")
-            and day("start_date")<=day("promise_date")<=day("credit_date")<=day("end_date")
-            and day("promise_date")<=day("due_date")<=day("end_date")):
-            add("credit","Statement credit","credit_inr")
-            g.add_edge("credit","obligation",relation="SATISFIES")
-    except (KeyError,ValueError,TypeError):pass
+    if statement is None:return g
+    s=read("statement",statement)
+    day=date.fromisoformat
+    if (p["approved"]=="APPROVED" and s["direction"]=="CR" and
+        p["ref"]==s["ref"] and p["account"]==s["account"] and
+        day(s["start"])<=day(p["promised"])<=day(s["posted"])<=day(s["end"]) and
+        day(p["promised"])<=day(p["due"])<=day(s["end"])):
+        g.add_edge("credit","obligation",relation="SATISFIES")
     return g
+
+if __name__=="__main__":
+    import argparse
+    from engine import Request,choose,run
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--live",action="store_true")
+    args=parser.parse_args()
+    load=mock
+    if args.live:
+        from dotenv import load_dotenv
+        load_dotenv()
+        from server import client
+        api=client()
+        def load(role):return extract(role,api)
+    graph=build(load("promise"),load("statement"))
+    result=run(Request(case="upload",text="refund"),choose("refund"),graph)
+    print("live/cache" if args.live else "mock",result["status"],result["due"],"paise")

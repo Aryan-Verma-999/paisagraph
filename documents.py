@@ -15,7 +15,7 @@ FIELDS = {
     "statement": dict(account="Account ID", ref="Refund reference", direction="Direction",
                       start="Statement start", end="Statement end", posted="Posting date", amount="Credit amount"),
 }
-MOCK = {
+EXPECTED = {
     "promise": dict(account="DEMO-4082", ref="PG-1042", approved="APPROVED",
                     promised="2026-10-13", due="2026-10-18", amount="2499.00", currency="INR"),
     "statement": dict(account="DEMO-4082", ref="PG-1042", direction="CR", start="2026-10-12",
@@ -37,7 +37,7 @@ def schema(role):
     return json.dumps({"type":"object","properties":props})
 
 def mock(role):
-    values=MOCK[role].copy()
+    values=EXPECTED[role].copy()
     return {"result":values,"annotations":{k:{"confidence":.99,"sources":[
         {"filename":role+".pdf","page_num":1}]} for k in values}}
 
@@ -71,6 +71,18 @@ def extract(role,client=None):
             raise ValueError(status)
         time.sleep(2)
     raise TimeoutError("Job saved for polling")
+
+def synthetic_case(load, include_statement=True):
+    """Check known test inputs before reconciliation. Never correct returned values."""
+    def verified(role):
+        body = load(role)
+        for field, expected in EXPECTED[role].items():
+            if body["result"].get(field) != expected:
+                raise ValueError(f"Unexpected {role} field: {field}")
+        return body
+
+    return build(verified("promise"), verified("statement") if include_statement else None)
+
 
 def build(promise,statement=None):
     g=nx.DiGraph()
@@ -110,15 +122,17 @@ if __name__=="__main__":
     import argparse
     from engine import Request,choose,run
     parser=argparse.ArgumentParser()
-    parser.add_argument("--live",action="store_true")
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument("--live",action="store_true")
+    mode.add_argument("--cached",action="store_true")
     args=parser.parse_args()
-    load=mock
+    load=extract if args.cached else mock
     if args.live:
         from dotenv import load_dotenv
         load_dotenv()
         from server import client
         api=client()
         def load(role):return extract(role,api)
-    graph=build(load("promise"),load("statement"))
+    graph=synthetic_case(load)
     result=run(Request(case="upload",text="refund"),choose("refund"),graph)
-    print("live/cache" if args.live else "mock",result["status"],result["due"],"paise")
+    print("live/cache" if args.live else "cached" if args.cached else "mock",result["status"],result["due"],"paise")

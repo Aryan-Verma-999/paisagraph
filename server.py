@@ -6,7 +6,7 @@ from fastapi.responses import Response
 from sarvamai import SarvamAI
 from livekit import api
 from engine import Request, Action, choose, run
-from documents import extract, mock, pdf, build
+from documents import extract, mock, pdf, synthetic_case
 from typing import Literal
 from engine import resolve
 from speech import spoken
@@ -125,10 +125,10 @@ def voice(file:UploadFile,case:str,offer:bool=False,document:str=""):
 def ingest(mode:Literal["mock","cached"],statement:bool=True):
     load=mock if mode=="mock" else extract
     try:
-        graph=build(load("promise"),load("statement") if statement else None)
+        graph=synthetic_case(load,statement)
     except FileNotFoundError:
         raise HTTPException(404,"Live Document AI results are not cached yet.")
-    except (ValueError,KeyError,TypeError):
+    except (ValueError,KeyError,TypeError,AttributeError):
         raise HTTPException(422,"Check the source fields and confidence. Balance withheld.")
     token=secrets.token_hex(24)
     if len(uploads)>=10:uploads.pop(next(iter(uploads)))

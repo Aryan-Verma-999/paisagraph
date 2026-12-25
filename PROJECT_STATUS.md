@@ -147,12 +147,10 @@ One real microphone turn on synthetic PG-1042. Saaras 1433 ms, 105B routing 1160
 
 36 offline Python tests passed at the voice checkpoint, including one-use guard. Chrome keyless layouts and mocked capture passed. Production build passed with LiveKit chunk warning.
 
-## Current handoff · Document AI (product 4 of 10)
+## Current handoff · Document AI (4 of 10)
 
-**Mock only. No Document AI requests made.** Two one-page English PDFs are in [promise](fixtures/promise.pdf) and [statement](fixtures/statement.pdf). Separate schemas and jobs. Mock field responses give 249900 − 150000 = 99900 paise. The matching rule requires approved status, INR, identical account and reference, CR direction, date coverage and sourced fields at confidence ≥ 0.90. Promise only returns no amount, nodes or draft.
+Two live Basic Extract jobs completed, one page each, no retries. Both responses and job markers are in ignored `.cache/doc-ai`. Estimated ₹2 before tax, wallet debit unverified. Do not submit again. Use `.venv\Scripts\python documents.py --cached` on this machine or Cached live extraction in the browser. A fresh checkout supports mocks without credentials.
 
-- Offline check with `.venv\Scripts\python documents.py` or use the Document AI mock controls. Browser actions never submit extraction jobs. Synthetic files replace arbitrary uploads.
-- Next session must obtain explicit approval for two Basic Extract submissions (₹1/page, estimated ₹2 before tax). Only after approval run `.venv\Scripts\python documents.py --live` once. Uses SARVAM_API_KEY from .env. No automatic retries. Job IDs and responses stay in ignored .cache/doc-ai. Never remove job markers to retry an uncertain submission.
-- Verify raw fields, page links, computed balance and promise-only abstention using Cached live extraction. Record actual cost and failures. No paid fallback. Do not push without approval.
+All 15 fields matched [promise](fixtures/promise.pdf) and [statement](fixtures/statement.pdf), with page 1 citations and confidence 0.975–0.9905. The fixture validator rejects any missing or incorrect value. Python used the returned amounts to compute 249900 − 150000 = 99900 paise. Both API source links returned the original bytes. Promise alone withheld the balance, evidence nodes and draft.
 
-44 Python tests passed. Chrome passed both mock paths at 1440, 390 and 320 px. Production build passed with LiveKit chunk warning.
+Next product is Translate. Keep the agreed approval checkpoints for paid calls and pushes.

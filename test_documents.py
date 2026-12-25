@@ -49,3 +49,17 @@ def test_uncertain(tmp_path,monkeypatch):
     with pytest.raises(TimeoutError):d.extract("promise",c)
     with pytest.raises(RuntimeError):d.extract("promise",c)
     assert c.doc_ai.extract.call_count==1
+
+
+@pytest.mark.parametrize("role,field", [
+    (role,field) for role,fields in d.EXPECTED.items() for field in fields
+])
+def test_fixture_validation(role, field):
+    bodies={name:d.mock(name) for name in d.FIELDS}
+    values=bodies[role]["result"]
+    values[field]="1500.01" if field=="amount" else "incorrect"
+    with pytest.raises(ValueError):
+        d.synthetic_case(bodies.get)
+    del values[field]
+    with pytest.raises(ValueError):
+        d.synthetic_case(bodies.get)

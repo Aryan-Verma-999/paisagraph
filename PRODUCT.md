@@ -1,0 +1,2 @@
+# PaisaGraph
+Start with a spoken Hindi or Hinglish question about money owed. Keep the active case across turns and open its sources alongside the transcript. The agent may prepare an editable draft. It cannot send messages or move funds. Keep text available with and without a microphone. Distinguish synthetic evidence from live processing.

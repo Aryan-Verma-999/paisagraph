@@ -1,0 +1,23 @@
+{
+  "name": "paisagraph",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node verify.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "latest",
+    "@fontsource-variable/newsreader": "latest",
+    "@fontsource-variable/noto-sans-devanagari": "latest",
+    "livekit-client": "^2.26.3",
+    "lucide-react": "^0.525.0",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "playwright": "latest",
+    "vite": "^7"
+  }
+}

@@ -1,0 +1,143 @@
+import React,{useState,useEffect,useRef} from 'react'
+import {createRoot} from 'react-dom/client'
+import {Mic,PhoneOff,ArrowUp,Paperclip,FileText,AudioLines,Square,X,Link2Off,ArrowDown,Copy} from 'lucide-react'
+import '@fontsource-variable/dm-sans/index.css'
+import '@fontsource-variable/newsreader/index.css'
+import '@fontsource-variable/noto-sans-devanagari/index.css'
+import './style.css'
+
+async function post(path,body){
+ const form=body instanceof FormData
+ const r=await fetch('/api/'+path,{method:'POST',headers:form?{}:{'Content-Type':'application/json'},body:form?body:JSON.stringify(body)})
+ const data=await r.json()
+ if(!r.ok)throw Error(typeof data.detail==='string'?data.detail:'Request failed. Check the case or server.')
+ return data
+}
+function Signal({level}){
+ return <div className="wave" aria-hidden="true">{Array.from({length:87},(_,i)=>{
+ const x=(i-43)/43
+ return <i key={i} style={{height:Math.round(4+(1-x*x)*(13+43*Math.cos(i*.12)**2)*(0.35+Math.sin(i*2.73)**2)*(1+level)),opacity:.45+.55*(1-x*x)}}/>
+ })}</div>
+}
+function App(){
+ const [config,setConfig]=useState({}),[mode,setMode]=useState('text'),[phase,state]=useState('Ready'),[log,update]=useState([]),[fact,show]=useState(null),[error,warn]=useState(''),[text,type]=useState(''),[level,meter]=useState(0),[draft,edit]=useState(''),[source,inspect]=useState(null)
+ const [partial,caption]=useState("")
+ const live=useRef({}),ref=useRef(),scroll=useRef(),dialog=useRef(),file=useRef()
+ const context=useRef({case:'PG-1042',offer:false,document:''})
+ useEffect(()=>{fetch('/api/config').then(r=>r.json()).then(c=>{setConfig(c);setMode(c.realtime?'live':c.voice?'ptt':'text')}).catch(()=>warn('Start the local API on port 8000.'));return ()=>end()},[])
+ useEffect(()=>{if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[log])
+ function end(){
+  const a=live.current;live.current={}
+  clearTimeout(a.timeout);clearInterval(a.levels);a.audio?.pause();a.room?.disconnect()
+  if(a.rec?.state==='recording')a.rec.stop()
+  a.stream?.getTracks().forEach(t=>t.stop());a.ctx?.close()
+  caption("");meter(0);state('Ready')
+ }
+ function fail(e){end();warn(e.message||'Unable to start. Try text instead.')}
+ function receive(data){
+  update(old=>[...old,data])
+  if(data.nodes){
+   context.current.case=data.case;context.current.offer=data.answer.endsWith('बनाऊँ?')
+   show(data);edit(data.draft||'')
+  }
+ }
+ async function ask(q){
+  if(!q.trim())return
+  warn('');type('');state('Thinking')
+  try{receive({...await post('turn',{...context.current,text:q}),text:q});state('Ready')}catch(e){fail(e)}
+ }
+ async function start(){
+  warn('')
+  if(mode==='text'){warn(config.voice?'Choose voice mode above or type below.':'Voice needs a server-side Sarvam key. You can type below.');ref.current.focus();return}
+  end();const a=live.current;state('Connecting')
+  try{
+   if(mode==='live'){
+    const [{Room,RoomEvent},auth]=await Promise.all([import('livekit-client'),post('token',{...context.current,text:'connect'})])
+    if(a!==live.current)return
+    const room=a.room=new Room()
+    room.on(RoomEvent.TrackSubscribed,t=>{if(t.kind==='audio'){a.audio=t.attach();a.audio.play().catch(()=>warn('Allow audio playback.'))}})
+    room.on(RoomEvent.Disconnected,()=>{if(a===live.current)fail(Error('Room disconnected. Try push-to-talk.'))})
+    room.on(RoomEvent.DataReceived,(bytes,p,k,topic)=>{
+     if(a!==live.current||!p?.isAgent)return
+     const msg=new TextDecoder().decode(bytes)
+     if(topic==='state'){
+      clearTimeout(a.timeout)
+      if(msg==='thinking')a.clock=performance.now()
+      if(msg==='speaking'&&a.clock){console.info('Thinking to speaking ms',Math.round(performance.now()-a.clock));a.clock=0}
+      state(msg[0].toUpperCase()+msg.slice(1))
+     }
+     if(topic==='partial')caption(msg)
+     if(topic==='evidence'){caption('');receive(JSON.parse(msg))}
+    })
+    await room.connect(auth.url,auth.token)
+    if(a!==live.current){room.disconnect();return}
+    await room.startAudio()
+    await room.localParticipant.setMicrophoneEnabled(true)
+    a.levels=setInterval(()=>meter(Math.min(1,Math.max(room.localParticipant.audioLevel,...Array.from(room.remoteParticipants.values(),p=>p.audioLevel))*3)),80)
+    if(!room.remoteParticipants.size)a.timeout=setTimeout(()=>fail(Error('No agent connected. Start the worker or choose push-to-talk.')),15000)
+   }else{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true})
+    if(a!==live.current){stream.getTracks().forEach(t=>t.stop());return}
+    a.stream=stream
+    const ctx=a.ctx=new AudioContext(),an=ctx.createAnalyser();an.fftSize=256
+    ctx.createMediaStreamSource(stream).connect(an)
+    const bins=new Uint8Array(128)
+    a.levels=setInterval(()=>{an.getByteFrequencyData(bins);meter(Math.max(...bins)/255)},80)
+    const rec=a.rec=new MediaRecorder(stream),parts=[]
+    rec.ondataavailable=e=>parts.push(e.data)
+    rec.onstop=async()=>{
+     stream.getTracks().forEach(t=>t.stop());clearTimeout(a.timeout)
+     if(a!==live.current)return
+     state('Thinking')
+     const form=new FormData(),mime=rec.mimeType.split(';')[0]
+     form.append('file',new Blob(parts,{type:mime}),'voice.'+mime.split('/')[1])
+     const began=performance.now()
+     try{
+      const {audio,...data}=await post('voice?'+new URLSearchParams(context.current),form)
+      if(a!==live.current)return
+      receive(data)
+      const sound=a.audio=new Audio('data:audio/wav;base64,'+audio)
+      ctx.createMediaElementSource(sound).connect(an);an.connect(ctx.destination)
+      sound.onended=()=>{if(a===live.current)end()}
+      await sound.play();console.info('Stop to playback ms',Math.round(performance.now()-began));state('Speaking')
+     }catch(e){if(a===live.current)fail(e)}
+    }
+    rec.start();state('Listening');a.timeout=setTimeout(()=>{if(rec.state==='recording')rec.stop()},28000)
+   }
+  }catch(e){if(a===live.current)fail(e)}
+ }
+ async function upload(e){
+  const pdf=e.target.files[0];if(!pdf)return
+  e.target.value='';state('Reading PDF');warn('')
+  const form=new FormData();form.append('file',pdf)
+  try{const data=await post('documents',form);context.current={case:'upload',document:data.document,offer:false};show(null);edit('');await ask('Show evidence')}catch(e){fail(e)}
+ }
+ const busy=phase!=='Ready',voice=!!(live.current.room||live.current.rec)
+ return <><header><strong><AudioLines/>PaisaGraph</strong><span>{context.current.case==='upload'?'Uploaded PDF':'Synthetic case'} · {config.voice?'Sarvam AI':'Local text demo'}</span></header>
+ <main><section>
+ <div className="top"><span>Conversation</span><select aria-label="Conversation mode" value={mode} disabled={busy} onChange={e=>setMode(e.target.value)}>
+ <option value="live" disabled={!config.realtime}>LiveKit conversation</option><option value="ptt" disabled={!config.voice}>Push-to-talk</option><option value="text">Text only</option></select></div>
+ <h1>{busy?phase+'…':'Let’s trace your refund.'}</h1>
+ <Signal level={level}/>
+ <button className="start" disabled={busy&&!voice&&phase!=='Connecting'} onClick={()=>!busy?start():mode==='ptt'&&phase==='Listening'?live.current.rec.stop():end()}>
+ {busy?<PhoneOff/>:<Mic/>}{!busy?(mode==='ptt'?'Record question':'Start conversation'):mode==='ptt'&&phase==='Listening'?'Finish recording':'End conversation'}</button>
+ <p className="hint" role="status">{phase} · {mode==='live'?'Speak naturally. Interrupt anytime.':mode==='ptt'?'One clip per turn · 28s max · No automatic interruption':config.voice?'Text mode':'Voice unavailable · Type a question below'}</p>
+ {error&&<p role="alert">{error}</p>}
+ {partial&&<p lang="hi">{partial}</p>}
+ <div className="transcript" ref={scroll} role="log">
+ {!log.length?<><b>Try asking</b><button disabled={busy} onClick={()=>ask('Mera refund abhi tak kyun nahi aaya?')}>Mera refund abhi tak kyun nahi aaya?</button></>:log.map((v,i)=><div key={i}><b>You</b>{v.text}<b>PaisaGraph {v.ms!=null&&<small> · Tool turn {v.ms||'<1'} ms</small>}</b><span lang="hi">{v.answer}</span></div>)}</div>
+ <form onSubmit={e=>{e.preventDefault();ask(text)}}><input ref={ref} aria-label="Question" disabled={busy} value={text} maxLength={600} onChange={e=>type(e.target.value)} placeholder="Ask in Hindi, Hinglish or English…"/><button disabled={busy||!text.trim()} aria-label="Send question"><ArrowUp/></button></form>
+ </section>
+ <aside><div className="top"><span>Evidence</span><span>{context.current.case}</span></div>
+ {!fact?<div className="empty"><FileText/><h2>Follow the evidence</h2><p>Ask about a refund to see the promise, statement and remaining balance here.</p></div>:<>
+ <h2>{fact.value} {fact.due===null?'balance':'outstanding'}</h2><small>{fact.status.replaceAll('_',' ')} · {fact.tool.replaceAll('_',' ')}</small>
+ {fact.nodes.map(n=><React.Fragment key={n.id}><ArrowDown/><button className="node" onClick={()=>{inspect(n);dialog.current.showModal()}}><FileText/>{n.label}<strong>{n.value}</strong></button></React.Fragment>)}
+ <div className="gap"><Link2Off/>{fact.due===null?'More evidence needed':'Remaining refund'} <strong>{fact.value}</strong></div>
+ {draft!==''||fact.draft?<><textarea aria-label="Recovery draft" value={draft} onChange={e=>edit(e.target.value)}/><button onClick={()=>navigator.clipboard.writeText(draft).then(()=>warn('Copied. Nothing sent.')).catch(()=>warn('Select the draft to copy manually.'))}><Copy/>Copy draft</button></>:fact.due>0&&<button disabled={busy} onClick={()=>ask('Prepare recovery draft')}>Prepare recovery draft</button>}
+ </>}
+ {config.voice&&<><input hidden type="file" accept="application/pdf" ref={file} onChange={upload}/><button disabled={busy} onClick={()=>file.current.click()}><Paperclip/>Send case PDF to Sarvam</button></>}
+ </aside></main>
+ <dialog ref={dialog}><button aria-label="Close" onClick={()=>dialog.current.close()}><X/></button><h2>{source?.label} · {source?.value}</h2><p>{source?.source}</p>
+ {source?.annotation&&<><p>Confidence {source.annotation.confidence}</p>{source.annotation.sources.map((s,i)=><p key={i}><a target="_blank" rel="noreferrer" href={'/api/source/'+context.current.document+'#page='+s.page_num}>Open page {s.page_num}</a> · {s.bbox_norm?.join(', ')}</p>)}</>}</dialog></>
+}
+createRoot(document.getElementById('root')).render(<App/>)

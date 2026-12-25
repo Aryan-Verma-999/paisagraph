@@ -1,0 +1,41 @@
+import {chromium} from 'playwright'
+import {createServer} from 'vite'
+import {spawn} from 'node:child_process'
+import assert from 'node:assert/strict'
+const api=spawn(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python',['-m','uvicorn','server:app','--port','8091'],{env:{...process.env,SARVAM_API_KEY:''},stdio:'inherit'})
+const server=await createServer({configFile:false,server:{host:'127.0.0.1',proxy:{'/api':'http://127.0.0.1:8091'}}})
+let browser
+try{
+ await server.listen()
+ browser=await chromium.launch({channel:'chrome'})
+ for(let i=0;i<200;i++){try{if((await fetch('http://127.0.0.1:8091/api/config')).ok)break}catch{}await new Promise(r=>setTimeout(r,300))}
+ for(const width of [1440,390,320]){
+ const p=await browser.newPage({viewport:{width,height:940}})
+ p.setDefaultTimeout(30000)
+ await p.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'})
+ await p.locator('h1').waitFor()
+ await p.evaluate(()=>document.fonts.ready)
+ const shot=async n=>p.screenshot({path:'output/playwright/voice-'+n+'-'+width+'.png',fullPage:true})
+ await shot('start')
+ async function ask(q){
+ await p.locator('input[aria-label=Question]').fill(q)
+ await Promise.all([p.waitForResponse(r=>r.url().endsWith('/turn')),p.keyboard.press('Enter')])
+ await p.locator('input:enabled').first().waitFor()
+ }
+ await ask('Mera refund abhi tak kyun nahi aaya?')
+ await p.getByText('₹999 outstanding').waitFor()
+ await shot('case')
+ await p.locator('.node').last().click()
+ await p.getByText(/Demo bank/).waitFor()
+ await p.keyboard.press('Escape')
+ await ask('haan')
+ assert.match(await p.locator('textarea').inputValue(),/999/)
+ await ask('case 1043')
+ await ask('draft')
+ await p.getByText('More evidence needed',{exact:false}).waitFor()
+ assert.equal(await p.locator('textarea').count(),0)
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await p.close()
+ console.log(width,'passed')
+ }
+}finally{api.kill();await browser?.close();await server.close()}

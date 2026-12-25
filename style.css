@@ -1,0 +1,16 @@
+@import './voice.css';
+:root {
+  --paper:#faf9f5;
+  --surface:#fff;
+  --ink:#152339;
+  --muted:#566376;
+  --rule:#dedfdc;
+  --action:#214fc4;
+  --focus:#245ae5;
+  --verified:#116b57;
+  --missing:#ad4309;
+  --error:#a62a34;
+  --radius:12px;
+  --lift:0 3px 9px #162c4910;
+  --reveal:420ms cubic-bezier(.16,1,.3,1);
+}

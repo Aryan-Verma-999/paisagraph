@@ -37,7 +37,7 @@ The five operations are implemented as validated choices in a shared dispatcher.
 
 ## Sarvam integration status
 
-We are targeting eight core products. Four have code paths awaiting live verification. None has a recorded live pass in this workspace.
+We are targeting ten products. Four have code paths awaiting live verification. None has a recorded live pass in this workspace.
 
 | Product | Status | Proof required |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ We are targeting eight core products. Four have code paths awaiting live verific
 | Dictate | Planned | Turn spoken instructions into an editable message without treating the user's statements as verified facts |
 | Token Factory | Planned | Use a separate open-weight model to flag unsupported claims in a draft |
 
-**Conditional integrations** depend on access and a demonstrable use case. Managed Voice Agents would provide another conversation channel, Content Studio would dub consent-cleared tutorials, and Cowork would prepare authorized case summaries. LiveKit alone does not establish managed Voice Agents usage.
+**Additional targets** depend on access and a demonstrable use case. Managed Voice Agents would provide another conversation channel, Content Studio would dub consent-cleared tutorials, and Cowork would prepare authorized case summaries. LiveKit alone does not establish managed Voice Agents usage.
 
 ## What we will build next
 
@@ -62,7 +62,7 @@ The dates below are targets. Move live verification ahead of additional integrat
 | Dec 26 | Two synthetic PDFs | Extract fields separately and reproduce ₹999. |
 | Dec 27 | NetworkX allocations and total | Split, ambiguity, replay and verified total tests pass. |
 | Dec 28 | Synthetic hosted demo with rate limits | Verify limits locally and obtain deployment approval. |
-| Dec 29 | Recording and submission preparation | Optional Translate comes last. |
+| Dec 29 | Recording and submission preparation | Tutorial dubbing comes last. |
 
 Keep React/Vite, FastAPI and NetworkX. Earlier architecture diagrams are historical proposals.
 
@@ -70,7 +70,7 @@ Keep React/Vite, FastAPI and NetworkX. Earlier architecture diagrams are histori
 
 | Check | Last recorded result | Remaining work |
 | --- | --- | --- |
-| Python tests | 29 passed, including the offline worker handoff | Add multi-credit, replay, conflicting-source and tenant-isolation tests |
+| Python tests | 30 passed, including the offline worker handoff | Add multi-credit, replay, conflicting-source and tenant-isolation tests |
 | Keyless routing | 10 of 10 labeled prompts passed, included in the offline suite | Measure live tool selection across all attempted turns, including errors |
 | Playwright | Text fallback passed at 1440, 390 and 320 px | Test permission denial, interruption, reconnection, keyboard use and reduced motion |
 | Frontend build | Passed with a LiveKit bundle-size warning | Check first-load performance and audio startup |
@@ -98,3 +98,11 @@ See the [setup guide](README.md) and [environment template](.env.example). Real-
 Local baseline b25eeaf. Offline pytest passed 29 tests including mocked voice, provider failures, Hindi speech formatting and case ambiguity. Keyless Chrome checks passed at 1440, 390 and 320 px including clearing after case 8888. Vite built with a 645.54 kB LiveKit chunk warning. Listing preserves the active case but still summarizes fixed demo records.
 
 No paid calls. Push-to-talk SDK retries disabled and successful synthesis cached in process. Transcription and routing are not cached. Ask before the first paid turn and any repeat. Verify audio and Hindi pronunciation before LiveKit.
+
+## Dec 25 · Saaras checkpoint
+
+Pre-live fixes committed in 4a67558. Test in order: Saaras, 105B, Bulbul, Document AI, Translate, Dictate, Prism, Token Factory, Voice Agents, Content Studio. This sequence supersedes the earlier integration schedule. Keep hosted demo preparation on Dec 28.
+
+Saaras v4 · Transcript only posts one recording to /api/transcribe and places the text in the editable question field. Do not press Send during transcription verification. Only the latest successful clip digest and transcript are cached in local process memory. No automatic SDK retries. No live calls yet.
+
+30 offline Python tests passed. Chrome passed keyless checks at 1440/390/320 px and a separate fake microphone test with mocked transcription. Production build passed with LiveKit size warning. Await approval for one real transcription.

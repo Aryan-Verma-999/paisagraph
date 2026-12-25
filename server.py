@@ -1,3 +1,4 @@
+import hashlib
 import os, json, time, secrets, base64, io, re
 from datetime import timedelta
 from fastapi import FastAPI,HTTPException,UploadFile
@@ -75,25 +76,40 @@ def turn(req:Request):
         log_error("route",exc)
         raise HTTPException(502,"Tool selection or evidence validation failed. Please rephrase.")
 
-@app.post("/api/voice")
-def voice(file:UploadFile,case:str,offer:bool=False,document:str=""):
+# Local synthetic verification only. Retain one transcript, never the recording.
+_clip_cache = {}
+
+@app.post("/api/transcribe")
+def transcribe(file:UploadFile):
     c=client()
     data=file.file.read(4000001)
     if len(data)>4000000:raise HTTPException(413,"Record a shorter question.")
+    if not data:raise HTTPException(422,"Empty recording.")
+    digest=hashlib.sha256(data).digest()
+    if digest in _clip_cache:
+        return dict(text=_clip_cache[digest],origin="cached")
     try:
         t=c.speech_to_text.transcribe(file=(file.filename,data,file.content_type),model="saaras:v4",mode="codemix",language_code="unknown",request_options={"max_retries":0}).transcript
-        if not t:raise HTTPException(422,"No speech detected. Try again.")
-        result=turn(Request(text=t,case=case,offer=offer,document=document))
-        try:
-            audio=synthesize(result["answer"])
-        except Exception as exc:
-            log_error("tts",exc)
-            return dict(**result,audio=None,text=t)
-        return dict(**result,audio=audio,text=t)
+        if not t or not t.strip():raise HTTPException(422,"No speech detected. Try again.")
+        _clip_cache.clear()
+        _clip_cache[digest]=t
+        return dict(text=t,origin="live")
     except HTTPException:raise
     except Exception as exc:
         log_error("stt",exc)
         raise HTTPException(502,"Speech service failed. Try text input.")
+
+@app.post("/api/voice")
+def voice(file:UploadFile,case:str,offer:bool=False,document:str=""):
+    clip=transcribe(file)
+    t=clip["text"]
+    result=turn(Request(text=t,case=case,offer=offer,document=document))
+    try:
+        audio=synthesize(result["answer"])
+    except Exception as exc:
+        log_error("tts",exc)
+        return dict(**result,transcription=clip["origin"],audio=None,text=t)
+    return dict(**result,transcription=clip["origin"],audio=audio,text=t)
 
 @app.post("/api/documents")
 def ingest(file:UploadFile):

@@ -105,3 +105,25 @@ def test_ptt(monkeypatch,caplog,status):
         assert "stage=route" in caplog.text and "private-secret" not in caplog.text
         assert c.chat.completions_v2.call_count==1
     server.synthesize.cache_clear()
+
+
+def test_saaras_only(monkeypatch):
+    import server
+    from fastapi.testclient import TestClient
+    from unittest.mock import Mock
+    provider=Mock()
+    monkeypatch.setattr(server,"client",lambda:provider)
+    monkeypatch.setattr(server,"_clip_cache",{})
+    stt=provider.speech_to_text.transcribe
+    stt.return_value.transcript="Mera refund?"
+    with TestClient(server.app) as api:
+        def record(data):
+            return api.post("/api/transcribe",files={"file":("voice.webm",data,"audio/webm")})
+        assert record(b"").status_code==422
+        assert record(b"synthetic").json()=={"text":"Mera refund?","origin":"live"}
+        assert record(b"synthetic").json()["origin"]=="cached"
+        assert stt.call_count==1 and stt.call_args.kwargs["request_options"]=={"max_retries":0}
+        stt.return_value.transcript=" "
+        assert record(b"silence").status_code==422
+        provider.chat.completions_v2.assert_not_called()
+        provider.text_to_speech.convert.assert_not_called()

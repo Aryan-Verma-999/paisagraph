@@ -24,7 +24,7 @@ function App(){
  const [partial,caption]=useState("")
  const live=useRef({}),ref=useRef(),scroll=useRef(),dialog=useRef(),file=useRef()
  const context=useRef({case:'PG-1042',offer:false,document:''})
- useEffect(()=>{fetch('/api/config').then(r=>r.json()).then(c=>{setConfig(c);setMode(c.realtime?'live':c.voice?'ptt':'text')}).catch(()=>warn('Start the local API on port 8000.'));return ()=>end()},[])
+ useEffect(()=>{fetch('/api/config').then(r=>r.json()).then(c=>{setConfig(c);setMode(c.realtime?'live':c.voice?'clip':'text')}).catch(()=>warn('Start the local API on port 8000.'));return ()=>end()},[])
  useEffect(()=>{if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[log])
  function end(){
   const a=live.current;live.current={}
@@ -99,6 +99,13 @@ function App(){
      form.append('file',new Blob(parts,{type:mime}),'voice.'+mime.split('/')[1])
      const began=performance.now()
      try{
+      if(mode==='clip'){
+       const clip=await post('transcribe',form)
+       if(a!==live.current)return
+       end();state('Ready');type(clip.text)
+       warn('Saaras v4 · '+clip.origin+' transcript. Review before sending. Sending uses model credits.')
+       return
+      }
       const {audio,...data}=await post('voice?'+new URLSearchParams(context.current),form)
       if(a!==live.current)return
       receive(data)
@@ -123,12 +130,12 @@ function App(){
  return <><header><strong><AudioLines/>PaisaGraph</strong><span>{context.current.case==='upload'?'Uploaded PDF':'Synthetic case'} · {config.voice?'Sarvam AI':'Local text demo'}</span></header>
  <main><section>
  <div className="top"><span>Conversation</span><select aria-label="Conversation mode" value={mode} disabled={busy} onChange={e=>setMode(e.target.value)}>
- <option value="live" disabled={!config.realtime}>LiveKit conversation</option><option value="ptt" disabled={!config.voice}>Push-to-talk</option><option value="text">Text only</option></select></div>
+ <option value="live" disabled={!config.realtime}>LiveKit conversation</option><option value="clip" disabled={!config.voice}>Saaras v4 · Transcript only</option><option value="ptt" disabled={!config.voice}>Push-to-talk</option><option value="text">Text only</option></select></div>
  <h1>{busy?phase+'…':'Let’s trace your refund.'}</h1>
  <Signal level={level}/>
- <button className="start" disabled={busy&&!voice&&phase!=='Connecting'} onClick={()=>!busy?start():mode==='ptt'&&phase==='Listening'?live.current.rec.stop():end()}>
- {busy?<PhoneOff/>:<Mic/>}{!busy?(mode==='ptt'?'Record question':'Start conversation'):mode==='ptt'&&phase==='Listening'?'Finish recording':'End conversation'}</button>
- <p className="hint" role="status">{phase} · {mode==='live'?'Speak naturally. Interrupt anytime.':mode==='ptt'?'One clip per turn · 28s max · No automatic interruption':config.voice?'Text mode':'Voice unavailable · Type a question below'}</p>
+ <button className="start" disabled={busy&&!voice&&phase!=='Connecting'} onClick={()=>!busy?start():(mode==='ptt'||mode==='clip')&&phase==='Listening'?live.current.rec.stop():end()}>
+ {busy?<PhoneOff/>:<Mic/>}{!busy?((mode==='ptt'||mode==='clip')?'Record question':'Start conversation'):(mode==='ptt'||mode==='clip')&&phase==='Listening'?'Finish recording':'End conversation'}</button>
+ <p className="hint" role="status">{phase} · {mode==='live'?'Speak naturally. Interrupt anytime.':(mode==='ptt'||mode==='clip')?'One clip per turn · 28s max · No automatic interruption':config.voice?'Text mode':'Voice unavailable · Type a question below'}</p>
  {error&&<p role="alert">{error}</p>}
  {partial&&<p lang="hi">{partial}</p>}
  <div className="transcript" ref={scroll} role="log">

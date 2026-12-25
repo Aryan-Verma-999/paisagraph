@@ -7,7 +7,7 @@ const server=await createServer({configFile:false,server:{host:'127.0.0.1',proxy
 let browser
 try{
  await server.listen()
- browser=await chromium.launch({channel:'chrome'})
+ browser=await chromium.launch({channel:'chrome',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
  for(let i=0;i<200;i++){try{if((await fetch('http://127.0.0.1:8091/api/config')).ok)break}catch{}await new Promise(r=>setTimeout(r,300))}
  for(const width of [1440,390,320]){
  const p=await browser.newPage({viewport:{width,height:940}})
@@ -44,4 +44,13 @@ try{
  await p.close()
  console.log(width,'passed')
  }
+ const clip=await browser.newPage()
+ await clip.route('**/api/config',r=>r.fulfill({json:{voice:true,realtime:false}}))
+ await clip.route('**/api/transcribe',r=>r.fulfill({json:{text:'Mera refund?',origin:'mocked'}}))
+ await clip.goto(server.resolvedUrls.local[0])
+ await clip.getByText('Record question',{exact:true}).click()
+ await clip.getByText('Finish recording',{exact:true}).click()
+ await clip.getByText(/mocked transcript/).waitFor()
+ assert.equal(await clip.locator('input[aria-label=Question]').inputValue(),'Mera refund?')
+ console.log('Saaras UI passed (fake mic, mocked API)')
 }finally{api.kill();await browser?.close();await server.close()}

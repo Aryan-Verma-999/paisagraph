@@ -1,54 +1,80 @@
-# PaisaGraph voice workspace
+# PaisaGraph
 
-Local development only. Synthetic cases use an in-memory NetworkX graph. The worker and browser use the same FastAPI process. No external message delivery is implemented.
+**Ask who owes you money, in Hindi or Hinglish, and see the proof.**
 
-## Run on Windows
+A refund is promised, part of it arrives, and the rest is easy to forget. PaisaGraph matches what you were promised against what reached your bank, tells you what is still outstanding, and shows the records behind the answer.
 
-Use Python 3.12 and Node 22. From this folder, for a fresh environment run:
+Built for the Sarvam Year-End Hackathon, track **Save More Money**.
 
-```powershell
-py -3.12 -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-npm.cmd ci
-```
+## Example
 
-### Free local text demo
+> **You:** Mera refund abhi tak kyun nahi aaya?
+>
+> **PaisaGraph:** ₹2,499 में से ₹1,500 वापस आए हैं। ₹999 बाकी हैं। वजह रिकॉर्ड में नहीं है। क्या मैं फॉलो अप ड्राफ्ट बनाऊँ?
 
-In the first PowerShell window run the API with provider access disabled.
+The data in this example is synthetic.
 
-```powershell
-$env:SARVAM_API_KEY=""
-.venv\Scripts\python -m uvicorn server:app --no-access-log
-```
+## What it does
 
-In another window run `npm.cmd run dev`. Open the printed localhost URL. Ask “Mera refund abhi tak kyun nahi aaya?” and check the ₹999 balance. Switch to case 1043 and ask for a draft to see the missing-evidence response.
+- **Answers by voice.** Record a question and hear the reply.
+- **Shows its evidence.** Open the records behind each amount.
+- **Says when it doesn't know.** Without a bank statement it gives no amount and no draft.
+- **Drafts a follow-up.** You edit and send it yourself. PaisaGraph cannot send messages or move money.
 
-### Optional paid voice
+## How it works
 
-Stop the keyless API. In a fresh terminal copy `.env.example` to `.env` if absent. Set only `SARVAM_API_KEY` for push-to-talk. Run the API below and keep Vite running. Select Push-to-talk explicitly. Transcript only stops before routing and speech. Typed questions can also spend credits.
+    Your voice
+      -> Saaras v4        speech to text
+      -> Sarvam 105B      picks one allowed operation
+      -> NetworkX graph   links promise, credit and evidence
+      -> Python           calculates in integer paise
+      -> Bulbul v4 Flash  speaks the answer
 
-```powershell
-.venv\Scripts\python -m uvicorn server:app --env-file .env --no-access-log
-```
+The model never calculates money.
 
-For experimental LiveKit, also set `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`, restart the API and run `.venv\Scripts\python agent.py dev` separately with a dedicated LiveKit project. Use synthetic cases only. Keep the API local.
+## Status
 
-## Project timeline and scope
+| Part | State |
+| --- | --- |
+| Push-to-talk with Saaras, Sarvam 105B and Bulbul | Tested live |
+| Refund and missing-statement cases | Working on synthetic data |
+| Document AI extraction | Tested live on two synthetic PDFs, 15/15 fields matched |
+| LiveKit real-time voice | Built, not yet tested live |
 
-Local file timestamps place the React UI, initial Python graph, API, voice worker, document adapter, tests and architecture sketches on Dec 24, before the hackathon. Git history begins Dec 25 with that existing prototype. Earlier implementation details cannot be dated precisely from Git.
+## Run it
 
-Dec 25 work included case safeguards, speech formatting, timing instrumentation and one verified microphone turn using Saaras, 105B and Bulbul on synthetic records. Two live Basic Extract jobs also reproduced ₹999 from separate synthetic PDFs. LiveKit interruption remains unverified. See [target design diagrams](docs/README.md) and the [keyless demo screenshot](output/playwright/voice-case-1440.png).
+You need Python 3.12, Node 22 and a Sarvam API key. These commands are for Windows PowerShell.
 
-## Verification scenarios (some require paid services)
+    py -3.12 -m venv .venv
+    .venv\Scripts\python -m pip install -r requirements.txt
+    npm.cmd ci
+    if (!(Test-Path .env)) { Copy-Item .env.example .env }
 
-1. Start conversation. Say “Mera refund abhi tak kyun nahi aaya?” Check investigate_refund, ₹2,499 promised, ₹1,500 credited, ₹999 remaining. Verify both audible Hindi and matching transcript.
-2. In experimental LiveKit, interrupt with “Kitna baaki hai?” Verify playback stops and explain_outstanding_amount keeps PG-1042. Ask “Saboot dikhao” and open the credit. Check get_evidence_chain.
-3. Say “Draft banao”. Verify prepare_recovery_draft produces editable text only. Say “Case 1043” then “Draft banao”. Verify the missing statement request and no amount or draft. Ask “List all open” to test list_open_obligations.
-4. Record expected and observed tool names for every turn including failures. Report exact matches / all turns. Browser console reports thinking-to-speaking state intervals and push-to-talk stop-to-playback. These are different from acoustic end-to-end latency. Measure microphone-end to first audible reply separately using a consented recording.
-5. Select Document AI → Mock extraction → Promise + statement to reproduce ₹999. Open the source links, then select Promise only to verify abstention. The mock supplies synthetic fields without reading the PDFs. Cached live extraction requires existing local results in `.cache/doc-ai/`. These are excluded from Git. Run `.venv\Scripts\python documents.py --cached` to replay them without network access. Arbitrary file uploads are disabled for this synthetic demo.
+Add `SARVAM_API_KEY` to `.env`, then start these in two terminals:
 
-Run .venv\Scripts\python -m pytest -q, npm.cmd test (Chrome required), npm.cmd run build. Browser tests force keyless mode. Test screenshots go to `output/playwright/runs/`.
+    .venv\Scripts\python -m uvicorn server:app --env-file .env --no-access-log
+    npm.cmd run dev
 
-## Boundaries
+Open the localhost URL that Vite prints. Choose Push-to-talk for spoken answers. Voice and model-backed text use Sarvam credits.
 
-Saaras v4 transcribes clips or LiveKit audio. The custom LiveKit LLM node delegates tool selection to the API using Sarvam 105B-Conversations. Only validated operation names are accepted. Amounts and replies come from deterministic rules and Hindi templates, including a short affirmative follow-up. Bulbul v4 Flash uses aparna_hi_customer. The current implementation tracks the case and latest draft offer, not long-term history. Text routing without a key uses simple patterns. The graph, storage and security design in the HLD is a target, not a deployed system.
+For free local testing, omit the key and start the API without `--env-file .env`. Select Document AI → Mock extraction and compare Promise + statement with Promise only. Cached live extraction needs private local results that are excluded from Git.
+
+## Project timeline
+
+The React interface, Python graph, API, worker, document adapter, tests and early diagrams existed on Dec 24. Git history begins Dec 25 with that prototype. Dec 25 work included case safeguards, voice timing and live verification using synthetic cases.
+
+## Test
+
+    .venv\Scripts\python -m pytest -q
+    npm.cmd test
+    npm.cmd run build
+
+Browser tests need Chrome.
+
+## Privacy
+
+Use synthetic data only. Live speech and extraction requests send audio or synthetic PDFs to Sarvam. Do not expose the development server publicly.
+
+## Design
+
+[Target architecture](docs/PaisaGraph-HLD.svg). The diagram shows the planned design, and not all of it is built.

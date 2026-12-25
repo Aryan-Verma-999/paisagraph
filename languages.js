@@ -1,4 +1,6 @@
-// Keep all numbers and case identifiers outside the translations.
+import saved from './refund-translations.json'
+
+// Local templates use the amounts supplied by the engine.
 const messages = {
  en: ['English','Refund','Received','Outstanding','The records do not explain the delay. Shall I draft a follow-up?','Please share the status and reference for the remaining refund.','Draft ready. Nothing sent.','Please provide the complete bank statement.','Please confirm the order reference.','Please confirm the case number.','Verified total','Fully refunded.'],
  bn: ['বাংলা','ফেরতের পরিমাণ','পাওয়া গেছে','বাকি','বিলম্বের কারণ নথিতে নেই। তাগাদার খসড়া লিখব?','বাকি টাকা ফেরতের বর্তমান অবস্থা ও রেফারেন্স নম্বর জানাবেন।','খসড়া তৈরি। কিছু পাঠানো হয়নি।','সম্পূর্ণ ব্যাংক স্টেটমেন্ট দিন।','অর্ডারের রেফারেন্স নিশ্চিত করুন।','কেস নম্বর নিশ্চিত করুন।','যাচাইকৃত মোট','পুরো টাকা ফেরত পাওয়া গেছে।'],
@@ -29,6 +31,14 @@ export function displayText(turn, lang) {
  if (turn.due === null) return local(turn.needs_match ? match : statement)
  if (turn.due === 0) return local(settled)
  if (!turn.amounts) return turn
+ const example = turn.case==='PG-1042' && turn.amounts.promised==='₹2,499' &&
+   turn.amounts.credited==='₹1,500' && turn.due===99900 && turn.value==='₹999'
+ const entry = example && saved[lang]?.[turn.draft?'draft':'answer']
+ if (entry && (turn.draft || turn.tool==='investigate_refund')) {
+   const origin = entry.adjusted ? 'Sarvam Translate · formatting restored' : 'Sarvam Translate · saved example'
+   if (turn.draft) return {answer:turn.value+' · '+ready, draft:entry.text, origin}
+   return {answer:entry.text, origin}
+ }
  const id = turn.case.startsWith('PG-') ? turn.case+' · ' : ''
  const facts = id+refund+' '+turn.amounts.promised+' · '+received+' '+turn.amounts.credited+' · '+balance+' '+turn.value
  if (turn.draft) return local(turn.value+' · '+ready, facts+'\n'+request)

@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 CACHE = Path(__file__).parent / ".cache" / "translate"
 SCRIPTS = {
     "mr-IN": "[अ-ह]", "hi-IN": "[अ-ह]", "bn-IN": "[অ-হ]", "gu-IN": "[અ-હ]",
-    "kn-IN": "[ಅ-ಹ]", "ml-IN": "[അ-ഹ]", "or-IN": "[ଅ-ହ]", "pa-IN": "[ਅ-ਹ]",
+    "kn-IN": "[ಅ-ಹ]", "ml-IN": "[അ-ഹ]", "od-IN": "[ଅ-ହ]", "pa-IN": "[ਅ-ਹ]",
     "ta-IN": "[அ-ஹ]", "te-IN": "[అ-హ]",
 }
 SOURCES = {

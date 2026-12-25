@@ -1,9 +1,19 @@
 import io
 import json
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from marathi_translate import translate_case
+from marathi_translate import SOURCES, validate
+
+
+def test_saved_translations():
+    data = json.loads(Path(__file__).with_name("refund-translations.json").read_bytes())
+    assert set(data) == set("bn gu kn ml pa ta te".split())
+    for code, entries in data.items():
+        for name, source in SOURCES.items():
+            validate(source, entries[name]["text"], code + "-IN")
 
 ANSWER = "PG-1042: ₹2,499 promised, ₹1,500 credited. ₹999 remains outstanding. The records do not explain the delay."
 DRAFT = "Please confirm when the remaining ₹999 for PG-1042 will be credited."
@@ -18,7 +28,7 @@ def reply(text):
 @patch("marathi_translate.urlopen")
 class MarathiTests(unittest.TestCase):
     def test_other_targets(self, post):
-        for code, word in zip("bn gu kn ml or pa ta te hi".split(),
+        for code, word in zip("bn gu kn ml od pa ta te hi".split(),
                               "বাকি બાકી ಬಾಕಿ ബാക്കി ବାକି ਬਾਕੀ மீதம் బాకీ बाकी".split()):
             target = code + "-IN"
             sample = f"PG-1042 2026-10-18 {word} ₹999"

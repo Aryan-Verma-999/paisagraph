@@ -61,6 +61,7 @@ try{
    for(const value of [answer,draft]){
      assert.match(value,script)
      assert.match(value,/PG-1042.*₹2,499.*₹1,500.*₹999/)
+     if(!['en','or'].includes(code)) assert.match(value,/PG-1042 \(2026-10-18\)/)
    }
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    await message.fill(code+' edit')
@@ -103,6 +104,7 @@ try{
  await p.getByText('₹500 outstanding').waitFor()
  assert.equal(await p.locator('.node').count(),4)
  await p.locator('.ledger > button').filter({hasText:'PG-1045'}).click()
+ await p.locator('aside .top').getByText('PG-1045',{exact:true}).waitFor()
  await p.getByText('Which order received credit CR-04?').waitFor()
  assert.equal(await p.locator('textarea,.node').count(),0)
  await p.getByText(/Jacket · PG-1046/).click()

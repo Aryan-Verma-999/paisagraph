@@ -99,7 +99,10 @@ def test_ptt(monkeypatch,caplog,status):
     if status is None:
         first=call()
         assert first["model"] and first["route_ms"]>=0 and first["graph_ms"]>=0
-        assert first["audio"]=="mock" and call()["due"]==99900
+        assert first["synthesis"]=="live" and first["tts_ms"]>=0
+        repeat=call()
+        assert repeat["synthesis"]=="cached"
+        assert first["audio"]=="mock" and repeat["due"]==99900
         assert "निन्यानवे" in c.text_to_speech.convert.call_args.kwargs["text"]
         assert c.text_to_speech.convert.call_count==1
     else:

@@ -104,11 +104,17 @@ def transcribe(file:UploadFile):
 
 @app.post("/api/voice")
 def voice(file:UploadFile,case:str,offer:bool=False,document:str=""):
+    start=time.perf_counter()
     clip=transcribe(file)
+    stt_ms=round((time.perf_counter()-start)*1000)
     t=clip["text"]
     result=turn(Request(text=t,case=case,offer=offer,document=document))
     try:
+        before=synthesize.cache_info().hits
+        start=time.perf_counter()
         audio=synthesize(result["answer"])
+        result.update(stt_ms=stt_ms,tts_ms=round((time.perf_counter()-start)*1000),
+                      synthesis="cached" if synthesize.cache_info().hits>before else "live")
     except Exception as exc:
         log_error("tts",exc)
         return dict(**result,transcription=clip["origin"],audio=None,text=t)

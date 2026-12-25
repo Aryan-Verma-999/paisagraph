@@ -125,3 +125,7 @@ The question lost kyun. Offline routing selected PG-1043 for the English number 
 ## Live 105B on cached synthetic question
 
 One sarvam-105b-conversations call, 146 input and 9 output tokens. Returned investigate_refund in 1635 ms. NetworkX computed 99900 paise in 2.712 ms. No retries.
+
+## Live Bulbul on synthetic answer
+
+Bulbul v4 Flash, aparna_hi_customer, 163 characters, 2190 ms, 9.92 seconds of WAV saved locally. One request, no retries. Pronunciation awaits listening review. Combined provider and engine timings from separate runs total 9.761 seconds, excluding browser capture, playback startup and client initialization. Estimated 105B plus Bulbul ₹0.328 before taxes.

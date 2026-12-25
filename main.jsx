@@ -139,7 +139,7 @@ function App(){
  {error&&<p role="alert">{error}</p>}
  {partial&&<p lang="hi">{partial}</p>}
  <div className="transcript" ref={scroll} role="log">
- {!log.length?<><b>Try asking</b><button disabled={busy} onClick={()=>ask('Mera refund abhi tak kyun nahi aaya?')}>Mera refund abhi tak kyun nahi aaya?</button></>:log.map((v,i)=><div key={i}><b>You</b>{v.text}<b>PaisaGraph {v.ms!=null&&<small> · {v.model?'Sarvam 105B': 'Local'} {v.route_ms!=null&&<> {v.route_ms} ms · Graph {v.graph_ms} ms · </>}Turn {v.ms||'<1'} ms</small>}</b><span lang="hi">{v.answer}</span></div>)}</div>
+ {!log.length?<><b>Try asking</b><button disabled={busy} onClick={()=>ask('Mera refund abhi tak kyun nahi aaya?')}>Mera refund abhi tak kyun nahi aaya?</button></>:log.map((v,i)=><div key={i}><b>You</b>{v.text}<b>PaisaGraph {v.ms!=null&&<small> · {v.model?'Sarvam 105B': 'Local'} {v.route_ms!=null&&<> {v.route_ms} ms · Graph {v.graph_ms} ms · </>}Turn {v.ms||'<1'} ms</small>}</b>{v.synthesis&&<small>Saaras {v.transcription} {v.stt_ms} ms · Bulbul v4 Flash {v.synthesis} {v.tts_ms} ms</small>}<span lang="hi">{v.answer}</span></div>)}</div>
  <form onSubmit={e=>{e.preventDefault();ask(text)}}><input ref={ref} aria-label="Question" disabled={busy} value={text} maxLength={600} onChange={e=>type(e.target.value)} placeholder="Ask in Hindi, Hinglish or English…"/><button disabled={busy||!text.trim()} aria-label="Send question"><ArrowUp/></button></form>
  </section>
  <aside><div className="top"><span>Evidence</span><span>{context.current.case}</span></div>

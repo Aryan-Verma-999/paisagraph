@@ -66,11 +66,14 @@ def turn(req:Request):
             return dict(**run(req,Action(tool="clarify")),ms=0,model=False)
         graph=uploads.get(req.document,(None,))[0]
         if req.case=="upload" and graph is None:raise HTTPException(404,"Document session expired.")
+        before=time.perf_counter()
         action=route(req)
+        routed=time.perf_counter()
+        used_model=bool(key and not (req.offer and re.fullmatch(r"(yes|haan|ha|हाँ|हां|sure|ok)[.!। ]*",req.text.strip(),re.I)))
         if req.offer and re.fullmatch(r"(yes|haan|ha|हाँ|हां|sure|ok)[.!। ]*",req.text.strip(),re.I):
             action=Action(tool="prepare_recovery_draft")
         result=run(req,action,graph)
-        return dict(**result,ms=round((time.monotonic()-start)*1000),model=bool(key))
+        return dict(**result,ms=round((time.monotonic()-start)*1000),model=used_model,route_ms=round((routed-before)*1000),graph_ms=round((time.perf_counter()-routed)*1000,3))
     except HTTPException:raise
     except Exception as exc:
         log_error("route",exc)

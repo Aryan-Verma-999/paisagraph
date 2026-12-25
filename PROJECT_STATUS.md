@@ -121,3 +121,7 @@ Six synthetic Windows Zira WAVs, codemix, automatic language detection. Six HTTP
 | Hindi digits | Case, E K, Shunya, Char, Teen. | 974 |
 
 The question lost kyun. Offline routing selected PG-1043 for the English number and withheld all financial data on the four unresolved cases. Keep asking for clarification on malformed IDs. No more paid calls until approval.
+
+## Live 105B on cached synthetic question
+
+One sarvam-105b-conversations call, 146 input and 9 output tokens. Returned investigate_refund in 1635 ms. NetworkX computed 99900 paise in 2.712 ms. No retries.

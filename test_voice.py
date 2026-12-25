@@ -97,7 +97,9 @@ def test_ptt(monkeypatch,caplog,status):
     def call():
         return server.voice(Obj(file=io.BytesIO(b"clip"),filename="clip.wav",content_type="audio/wav"),"PG-1042")
     if status is None:
-        assert call()["audio"]=="mock" and call()["due"]==99900
+        first=call()
+        assert first["model"] and first["route_ms"]>=0 and first["graph_ms"]>=0
+        assert first["audio"]=="mock" and call()["due"]==99900
         assert "निन्यानवे" in c.text_to_speech.convert.call_args.kwargs["text"]
         assert c.text_to_speech.convert.call_count==1
     else:

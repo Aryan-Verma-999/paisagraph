@@ -35,6 +35,12 @@ function App(){
  }
  function fail(e){end();warn(e.message||'Unable to start. Try text instead.')}
  function receive(data){
+  if(data.tool==='clarify'){
+   dialog.current?.close();inspect(null);show(null);edit('');caption('')
+   context.current={case:data.case,offer:false,document:data.case==='upload'?context.current.document:''}
+   update([data]);return
+  }
+  if(data.case!=='upload')context.current.document=''
   update(old=>[...old,data])
   if(data.nodes){
    context.current.case=data.case;context.current.offer=data.answer.endsWith('बनाऊँ?')
@@ -96,6 +102,7 @@ function App(){
       const {audio,...data}=await post('voice?'+new URLSearchParams(context.current),form)
       if(a!==live.current)return
       receive(data)
+      if(!audio){end();state('Ready');warn('Speech playback unavailable. See the text response.');return}
       const sound=a.audio=new Audio('data:audio/wav;base64,'+audio)
       ctx.createMediaElementSource(sound).connect(an);an.connect(ctx.destination)
       sound.onended=()=>{if(a===live.current)end()}

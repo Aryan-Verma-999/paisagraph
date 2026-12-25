@@ -6,6 +6,25 @@ from sarvamai import SarvamAI
 from livekit import api
 from engine import Request, Action, choose, run
 from documents import extract
+from engine import resolve
+from speech import spoken
+import logging
+from functools import lru_cache
+
+def log_error(stage, exc):
+    status=getattr(exc,"status_code",None)
+    headers=getattr(exc,"headers",None) or {}
+    rid=headers.get("x-request-id","")
+    if not re.fullmatch(r"[a-fA-F0-9-]{16,64}",str(rid)) or rid==key:
+        rid="-"
+    logging.getLogger("paisagraph").error("Sarvam stage=%s error=%s status=%s request_id=%s",
+        stage,type(exc).__name__,status if isinstance(status,int) else "-",rid)
+
+@lru_cache(maxsize=16)
+def synthesize(text):
+    return client().text_to_speech.convert(text=spoken(text),language_code="hi-IN",
+        speaker="aparna_hi_customer",model="bulbul:v4-flash",request_options={"max_retries":0}).audios[0]
+
 
 app=FastAPI(docs_url=None,redoc_url=None)
 key=os.getenv("SARVAM_API_KEY")
@@ -30,7 +49,7 @@ def route(req):
     if not key:return choose(req.text)
     if req.offer and re.fullmatch(r"(yes|haan|ha|हाँ|हां|sure|ok)[.!। ]*",req.text.strip(),re.I):
         return Action(tool="prepare_recovery_draft")
-    result=client().chat.completions_v2(model="sarvam-105b-conversations",stream=False,max_tokens=80,messages=[
+    result=client().chat.completions_v2(model="sarvam-105b-conversations",stream=False,request_options={"max_retries":0},max_tokens=80,messages=[
       {"role":"system","content":'Choose exactly one tool for this Hindi/Hinglish financial query. Return ONLY JSON {"tool":"name"}. Unknown requests, sending or unrelated topics: clarify. Never supply amounts or arguments. Ask why a refund is missing: investigate_refund. How much: explain_outstanding_amount. Proof: get_evidence_chain. Tools: '+str(Action.model_json_schema()['properties']['tool']['enum'])},
       {"role":"user","content":f"Active case {req.case}. Question: {req.text}"}])
     return Action.model_validate_json(result.choices[0].message.content)
@@ -39,6 +58,11 @@ def route(req):
 def turn(req:Request):
     start=time.monotonic()
     try:
+        selected=resolve(req)
+        if selected!=req.case:
+            req=req.model_copy(update=dict(case=selected,offer=False,document=""))
+        if selected=="unresolved":
+            return dict(**run(req,Action(tool="clarify")),ms=0,model=False)
         graph=uploads.get(req.document,(None,))[0]
         if req.case=="upload" and graph is None:raise HTTPException(404,"Document session expired.")
         action=route(req)
@@ -47,7 +71,9 @@ def turn(req:Request):
         result=run(req,action,graph)
         return dict(**result,ms=round((time.monotonic()-start)*1000),model=bool(key))
     except HTTPException:raise
-    except Exception:raise HTTPException(502,"Tool selection or evidence validation failed. Please rephrase.")
+    except Exception as exc:
+        log_error("route",exc)
+        raise HTTPException(502,"Tool selection or evidence validation failed. Please rephrase.")
 
 @app.post("/api/voice")
 def voice(file:UploadFile,case:str,offer:bool=False,document:str=""):
@@ -55,13 +81,19 @@ def voice(file:UploadFile,case:str,offer:bool=False,document:str=""):
     data=file.file.read(4000001)
     if len(data)>4000000:raise HTTPException(413,"Record a shorter question.")
     try:
-        t=c.speech_to_text.transcribe(file=(file.filename,data,file.content_type),model="saaras:v4",mode="codemix",language_code="unknown").transcript
+        t=c.speech_to_text.transcribe(file=(file.filename,data,file.content_type),model="saaras:v4",mode="codemix",language_code="unknown",request_options={"max_retries":0}).transcript
         if not t:raise HTTPException(422,"No speech detected. Try again.")
         result=turn(Request(text=t,case=case,offer=offer,document=document))
-        audio=c.text_to_speech.convert(text=result["answer"],language_code="hi-IN",speaker="aparna_hi_customer",model="bulbul:v4-flash").audios[0]
+        try:
+            audio=synthesize(result["answer"])
+        except Exception as exc:
+            log_error("tts",exc)
+            return dict(**result,audio=None,text=t)
         return dict(**result,audio=audio,text=t)
     except HTTPException:raise
-    except Exception:raise HTTPException(502,"Speech service failed. Try text input.")
+    except Exception as exc:
+        log_error("stt",exc)
+        raise HTTPException(502,"Speech service failed. Try text input.")
 
 @app.post("/api/documents")
 def ingest(file:UploadFile):
@@ -69,7 +101,9 @@ def ingest(file:UploadFile):
     data=file.file.read(8000001)
     if len(data)>8000000 or not data.startswith(b"%PDF"):raise HTTPException(400,"Choose a PDF up to 8 MB.")
     try:g=extract(c,data)
-    except Exception:raise HTTPException(422,"Could not verify this PDF. Check the promise, account, reference and statement coverage.")
+    except Exception as exc:
+        log_error("documents",exc)
+        raise HTTPException(422,"Could not verify this PDF. Check the promise, account, reference and statement coverage.")
     token=secrets.token_hex(24)
     if len(uploads)>=10:uploads.pop(next(iter(uploads)))
     uploads[token]=(g,data)

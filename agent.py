@@ -1,6 +1,7 @@
 """LiveKit worker. The LLM node returns only evidence-backed text to TTS."""
 import json,asyncio
 import httpx
+from speech import spoken
 from dotenv import load_dotenv
 from livekit.agents import Agent,AgentSession,WorkerOptions,cli
 from livekit.plugins import sarvam
@@ -24,11 +25,12 @@ class Investigator(Agent):
                 response.raise_for_status()
                 result=response.json()
             self.context.update(case=result["case"],offer=result["answer"].endswith("बनाऊँ?"))
+            if result["case"]!="upload":self.context["document"]=""
             data=dict(result,text=text)
         except (httpx.HTTPError,ValueError):
             data=dict(text=text,answer="अभी रिकॉर्ड नहीं खुल रहा। कृपया फिर कोशिश करें।")
         await self.room.local_participant.publish_data(json.dumps(data,ensure_ascii=False).encode(),reliable=True,topic="evidence")
-        yield data["answer"]
+        yield spoken(data["answer"])
 
 async def entrypoint(ctx):
     await ctx.connect()

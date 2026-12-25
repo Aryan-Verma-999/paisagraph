@@ -9,7 +9,7 @@ class Request(BaseModel):
     text: str = Field(min_length=1,max_length=600)
     offer: bool=False
     document: str=''
-    case: Literal["PG-1042","PG-1043","upload"]="PG-1042"
+    case: Literal["PG-1042","PG-1043","upload","unresolved"]="PG-1042"
 
 class Action(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -40,17 +40,18 @@ def choose(text):
         ("list|सभी|saare|all open|who owes|kaun","list_open_obligations"),
         ("refund|रिफ|credit|pending|investigate|वापस|wapas|104[23]|missing|दूसर|dusra","investigate_refund")]:
         if re.search(pattern,text,re.I):return Action(tool=tool)
+    if resolve(Request(text=text,case="unresolved"))!="unresolved":
+        return Action(tool="investigate_refund")
     return Action(tool="clarify")
 
 def run(req,action,upload=None):
-    case=req.case
-    if re.search("1043|missing|दूसर|dusra|second",req.text,re.I):case="PG-1043"
-    elif re.search("1042|first case|पहला",req.text,re.I):case="PG-1042"
+    case=resolve(req)
+    tool=action.tool
+    if case=="unresolved" or tool=="clarify" or re.search("send|भेज दो|bhej do",req.text,re.I):
+        return dict(case=case,tool="clarify",nodes=[],due=None,status="CLARIFY",
+                    answer="कृपया सही केस नंबर बताइए।",draft=None,value=None)
     g=sample(case) if case!="upload" else upload
     if g is None:raise ValueError("No upload")
-    tool=action.tool
-    if re.search(r"\b\d{4}\b",req.text) and not re.search("104[23]",req.text):tool="clarify"
-    if re.search("send|भेज दो|bhej do",req.text,re.I):tool="clarify"
     facts=nx.ancestors(g,"obligation") | nx.descendants(g,"promise") - {"obligation"}
     promise=g.nodes["promise"]["amount"]
     credits=[g.nodes[k]["amount"] for k in facts if g.edges.get((k,"obligation"),{}).get("relation")=="SATISFIES"]
@@ -58,14 +59,11 @@ def run(req,action,upload=None):
     verified=bool(credits) and paid<=promise
     due=promise-paid if verified else None
     status="INSUFFICIENT_EVIDENCE" if due is None else "PARTIALLY_SETTLED" if due else "SETTLED"
-    nodes=[dict(id=k,**v,value=money(v["amount"])) for k,v in g.nodes(data=True) if k in facts]
+    nodes=[dict(id=k,**v,value=money(v["amount"])) for k,v in g.nodes(data=True) if k in facts and verified]
     draft=None
-    if tool=="clarify":
-        answer="मैं सिर्फ़ रिफंड के सबूत देख सकती हूँ और ड्राफ्ट बना सकती हूँ। किस केस की बात करें?"
-    elif tool=="list_open_obligations" and case!="upload":
-        case="PG-1042"
+    if tool=="list_open_obligations" and case!="upload":
         result=run(Request(text="1042"),Action(tool="investigate_refund"))
-        return {**result,"tool":tool,"answer":f"एक पुष्टि किया हुआ बकाया है। केस 1042 में {money(result['due'])} बाकी हैं। केस 1043 की स्टेटमेंट चाहिए।"}
+        answer=f"केस 1042 में {money(result['due'])} बाकी हैं। केस 1043 की स्टेटमेंट चाहिए।"
     elif case=="upload":
         answer="निकाली गई जानकारी की पुष्टि के लिए मूल दस्तावेज़ जाँचें। अभी बकाया तय नहीं है।"
         status="AMBIGUOUS" if verified else "INSUFFICIENT_EVIDENCE"
@@ -84,3 +82,23 @@ def run(req,action,upload=None):
         if tool=='investigate_refund':answer+=" वजह रिकॉर्ड में नहीं है। क्या मैं फॉलो अप ड्राफ्ट बनाऊँ?"
     return dict(case=case,tool=tool,nodes=nodes,due=due,status=status,answer=answer,draft=draft,
                 value=money(due) if due is not None else "Unknown")
+
+
+def resolve(req):
+    text=req.text.lower().translate(str.maketrans("०१२३४५६७८९","0123456789"))
+    text=re.sub(r"[-,।.?]+"," ",text).strip()
+    text=" ".join(text.split())
+    for digit,words in enumerate(["zero oh shunya शून्य जीरो ज़ीरो","one ek एक","two do दो","three teen तीन","four chaar char चार","five paanch पाँच","six chhe छह","seven saat सात","eight aath आठ","nine nau नौ"]):
+        text=re.sub(r"(?<!\S)(?:"+"|".join(words.split())+r")(?!\S)",str(digit),text)
+    text=re.sub(r"(?:1 thousand(?: and)?|1 हज़?ार|1 hazar|ten|दस|das) ","10 ",text)
+    text=re.sub(r"forty ([23])",r"4\1",text)
+    text=re.sub("बयालीस|bayalis|bayaalis","42",text)
+    text=re.sub("तैंतालीस|तिरतालीस|taintalis|taintaalis","43",text)
+    text=re.sub(r"(?<=\d) (?=\d)","",text)
+    ids=re.findall(r"\d+",text)
+    if re.search(r"दूसर|dusra|second",text):ids.append("1043")
+    if re.search(r"first case|पहला",text):ids.append("1042")
+    if ids and (re.search(r"case|केस|pg|पीजी",text) or any(len(i)>=4 for i in ids) or text.isdigit()):
+        return "PG-"+ids[0] if len(set(ids))==1 and ids[0] in ("1042","1043") else "unresolved"
+    if re.search(r"\bcase\b|केस|\bpg\b|पीजी",text):return "unresolved"
+    return req.case

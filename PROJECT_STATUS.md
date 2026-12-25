@@ -58,26 +58,20 @@ The dates below are targets. Move live verification ahead of additional integrat
 
 | Target | Work | Exit criterion |
 | --- | --- | --- |
-| Dec 25 | Configure server credentials and run real-time voice first. Verify push-to-talk separately. | Capture input, transcript, selected operation, evidence, spoken answer and a successful interruption. Label any fallback explicitly. |
-| Dec 26 | Verify Document AI, then extend ingestion across receipts, promises, statements and reimbursement approvals. | Reproduce ₹999 from extracted fields. Remove statement coverage and prove the agent refuses an unsupported claim. |
-| Dec 27 | Persist the financial graph and implement multi-credit matching, duplicate protection, identity resolution and playbooks. | Refunds, reimbursements and suspected duplicate charges pass the financial test suite. Replaying a document changes no totals. |
-| Dec 28 | Add the four remaining core integrations, multilingual review and accessible source highlighting. | Demonstrate each integration independently. Test Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia before claiming coverage. |
-| Dec 29 | Finish security checks, evaluation, browser review, deployment preparation and demo recording. | Reproduce the demo from a clean setup, publish measured results in the project docs and prepare approval-ready submission materials. |
+| Dec 25 | Push-to-talk first, then LiveKit | Verify spoken answer before starting LiveKit. |
+| Dec 26 | Two synthetic PDFs | Extract fields separately and reproduce ₹999. |
+| Dec 27 | NetworkX allocations and total | Split, ambiguity, replay and verified total tests pass. |
+| Dec 28 | Synthetic hosted demo with rate limits | Verify limits locally and obtain deployment approval. |
+| Dec 29 | Recording and submission preparation | Optional Translate comes last. |
 
-### Target architecture
-
-- **Conversation** — migrate the React/Vite workspace to Next.js and TypeScript with contextual React Flow evidence views. Keep spoken interaction primary and the ledger keyboard-accessible.
-- **Financial truth** — PostgreSQL owns transactions, obligations, verified allocations, evidence and audit records. Commit changes and outbox events together. Python owns all arithmetic.
-- **Evidence retrieval** — project committed changes into Neo4j. Check the case revision before answering. Fall back to the authoritative ledger or abstain when the graph is stale.
-- **Processing** — Celery and Redis coordinate extraction and projection jobs. Keep original documents in private S3-compatible storage. Resume known provider jobs without repeating uncertain billable submissions.
-- **Privacy** — authenticate sessions, isolate tenants, restrict tool access, redact logs and expire uploads. Keep the API and token issuer local until those controls pass. Use synthetic records only.
+Keep React/Vite, FastAPI and NetworkX. Earlier architecture diagrams are historical proposals.
 
 ## How we will measure success
 
 | Check | Last recorded result | Remaining work |
 | --- | --- | --- |
-| Python tests | 15 passed, including the offline worker handoff | Add multi-credit, replay, conflicting-source and tenant-isolation tests |
-| Keyless routing | 10 of 10 labeled prompts passed, included in the 15 tests | Measure live tool selection across all attempted turns, including errors |
+| Python tests | 29 passed, including the offline worker handoff | Add multi-credit, replay, conflicting-source and tenant-isolation tests |
+| Keyless routing | 10 of 10 labeled prompts passed, included in the offline suite | Measure live tool selection across all attempted turns, including errors |
 | Playwright | Text fallback passed at 1440, 390 and 320 px | Test permission denial, interruption, reconnection, keyboard use and reduced motion |
 | Frontend build | Passed with a LiveKit bundle-size warning | Check first-load performance and audio startup |
 | Live voice and Document AI | Unverified | Record provider versions, sample counts, failures and redacted evidence |
@@ -86,7 +80,7 @@ Report microphone-end to first audible reply at p50 and p95 separately from serv
 
 ## Run and review
 
-See the [setup guide](README.md) and [environment template](.env.example). Real-time operation requires `SARVAM_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` on the server. A Sarvam key alone enables the manual voice path. No local `.env` was present at this review.
+See the [setup guide](README.md) and [environment template](.env.example). Real-time operation requires `SARVAM_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` on the server. A Sarvam key alone enables the manual voice path. Local Sarvam key present but unverified. LiveKit settings absent.
 
 - [Desktop investigation](output/playwright/voice-case-1440.png) · [Mobile investigation](output/playwright/voice-case-390.png)
 - [Design system](DESIGN.md) · [System architecture](docs/PaisaGraph-HLD.svg) · [Combined engineering reference](docs/PaisaGraph-Design.pdf)
@@ -95,7 +89,12 @@ See the [setup guide](README.md) and [environment template](.env.example). Real-
 
 ## Release checklist
 
-- [ ] Prepare the new `paisagraph` repository. The current workspace has no Git history. Document pre-kickoff work accurately and scan for credentials and private files.
+- [x] Initialized local main and scanned selected baseline files. Document pre-kickoff work accurately and scan for credentials and private files.
 - [ ] Keep genuine daily commits and a record of working integrations, tested languages, screenshots and evaluation results.
 - [ ] Obtain approval before public pushes, deployment, social posts, progress updates or final submission.
 - [ ] Confirm final submission instructions on Discord. The leaderboard update form is separate. The [official FAQ](https://www.sarvam.ai/year-end-hackathon/faq) gives a cutoff of **12:00 AM IST on Dec 30**, making Dec 29 the last full day.
+## Dec 25 pre-live checkpoint
+
+Local baseline b25eeaf. Offline pytest passed 29 tests including mocked voice, provider failures, Hindi speech formatting and case ambiguity. Keyless Chrome checks passed at 1440, 390 and 320 px including clearing after case 8888. Vite built with a 645.54 kB LiveKit chunk warning. Listing preserves the active case but still summarizes fixed demo records.
+
+No paid calls. Push-to-talk SDK retries disabled and successful synthesis cached in process. Transcription and routing are not cached. Ask before the first paid turn and any repeat. Verify audio and Hindi pronunciation before LiveKit.

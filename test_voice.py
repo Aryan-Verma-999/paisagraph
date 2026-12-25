@@ -52,8 +52,56 @@ def test_worker_tool_sequence(monkeypatch):
         for q in ["Mera refund kyun nahi aaya?","haan","case 1043","draft"]:
             ctx.add_message(role="user",content=q)
             words=[w async for w in a.llm_node(ctx,[],None)]
-            assert words==[events[-1]["answer"]]
+            assert words==[agent.spoken(events[-1]["answer"])]
         assert events[0]["due"]==99900
         assert events[1]["draft"]
         assert events[-1]["case"]=="PG-1043" and not events[-1]["draft"]
     asyncio.run(check())
+
+@pytest.mark.parametrize("text",["case १०४३","case one zero four three","case ten forty three","केस एक हज़ार तैंतालीस","केस एक शून्य चार तीन"])
+def test_spoken(text):
+    assert run(Request(text=text),Action(tool="investigate_refund"))["case"]=="PG-1043"
+
+@pytest.mark.parametrize("text",["case 8888","case 1042 or 1043","case unclear"])
+def test_unknown(text):
+    import server
+    for q in [text,"haan","draft"]:
+        x=server.turn(Request(text=q,case="PG-1042" if q==text else "unresolved",offer=True))
+        assert x["case"]=="unresolved" and not x["nodes"] and x["due"] is x["draft"] is None
+
+def test_list():
+    x=run(Request(text="list all open",case="PG-1043"),choose("list all open"))
+    assert x["case"]=="PG-1043" and x["due"] is None and "₹999" in x["answer"]
+
+def test_currency():
+    from speech import spoken
+    assert spoken("₹999.50")=="नौ सौ निन्यानवे रुपये और पचास पैसे"
+
+@pytest.mark.parametrize("status",[401,429,0,None])
+def test_ptt(monkeypatch,caplog,status):
+    import server,io
+    from types import SimpleNamespace as Obj
+    from unittest.mock import Mock
+    c=Mock()
+    monkeypatch.setattr(server,"key","private-secret")
+    monkeypatch.setattr(server,"client",lambda:c)
+    server.synthesize.cache_clear()
+    c.speech_to_text.transcribe.return_value.transcript="refund"
+    msg=Obj(content='{"tool":"investigate_refund"}' if status is None else "private-secret")
+    c.chat.completions_v2.return_value.choices=[Obj(message=msg)]
+    if status:
+        err=RuntimeError("private-secret")
+        err.status_code=status
+        c.chat.completions_v2.side_effect=err
+    c.text_to_speech.convert.return_value.audios=["mock"]
+    def call():
+        return server.voice(Obj(file=io.BytesIO(b"clip"),filename="clip.wav",content_type="audio/wav"),"PG-1042")
+    if status is None:
+        assert call()["audio"]=="mock" and call()["due"]==99900
+        assert "निन्यानवे" in c.text_to_speech.convert.call_args.kwargs["text"]
+        assert c.text_to_speech.convert.call_count==1
+    else:
+        with pytest.raises(server.HTTPException):call()
+        assert "stage=route" in caplog.text and "private-secret" not in caplog.text
+        assert c.chat.completions_v2.call_count==1
+    server.synthesize.cache_clear()

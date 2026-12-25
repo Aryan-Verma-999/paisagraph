@@ -72,7 +72,7 @@ def test_unknown(text):
 
 def test_list():
     x=run(Request(text="list all open",case="PG-1043"),choose("list all open"))
-    assert x["case"]=="PG-1043" and x["due"] is None and "₹999" in x["answer"]
+    assert x["case"]=="PG-1043" and x["due"] is None and "₹999" in x["answer"] and x["summary"]["total"]==149900
 
 def test_currency():
     from speech import spoken

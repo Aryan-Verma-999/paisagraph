@@ -44,3 +44,15 @@ dialog button{margin-left:auto}
 dialog::backdrop{background:#172a4659}
 @media(max-width:820px){main{display:block;margin:16px auto}aside{margin-top:24px;padding:0 14px 16px}.empty{padding:24px 4px}.empty svg{display:none}header span{font-size:12px;text-align:right}header strong{font-size:19px}h1{margin:32px 0 0}.wave{height:112px}.node,.gap{font-size:13px;padding:8px}.node strong,.gap strong{font-size:15px}.top{font-size:13px}.top span:first-child{font-size:15px}}
 @media(prefers-reduced-motion:reduce){i{transition:none;height:8px!important}}
+.ledgerOpen{margin-bottom:12px;text-align:left}
+.ledger,.match{border-top:1px solid var(--rule);padding:16px 0;margin-bottom:16px}
+.ledger h2{margin:6px 0 12px}
+.ledger>button{width:100%;justify-content:space-between;text-align:left;flex-wrap:wrap;border-bottom:1px solid var(--rule);padding:8px 4px}
+.ledger small{display:block;font-size:13px}
+.ledger strong{font-variant-numeric:tabular-nums;color:var(--ink)}
+.ledger [aria-pressed=true]{box-shadow:inset 3px 0 var(--action);padding-left:12px;background:#eef3ff}
+.ledger>div{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;font-size:14px}
+.ledger a{color:var(--action)}
+.ledger p{color:var(--verified)}
+.match{border:1px dashed var(--missing);padding:14px;border-radius:12px;color:var(--missing)}
+.match p{font-size:14px}

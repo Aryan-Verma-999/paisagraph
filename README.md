@@ -21,6 +21,14 @@ The data in this example is synthetic.
 - **Says when it doesn't know.** Without a bank statement it gives no amount and no draft.
 - **Drafts a follow-up.** You edit and send it yourself. PaisaGraph cannot send messages or move money.
 
+## Synthetic refund ledger
+
+Select **Open refund ledger**. PG-1044 has a ₹2,000 promise, ₹600 and ₹900 credits, and ₹500 outstanding. PG-1042 adds ₹999 for a verified total of ₹1,499. The Document AI example is another view of PG-1042 and is counted only once.
+
+Select PG-1045 or PG-1046. CR-04 has no order reference. Leave it unmatched or explicitly confirm one order. The selected order then contributes ₹600, bringing the total to ₹2,099. Undo restores ₹1,499. The other order and missing-statement case stay excluded. Choices reset on page reload.
+
+Download credits.csv and reimport it. Only the supplied synthetic file is accepted. Stable transaction IDs prevent duplicate allocations even if renamed. The ledger controls run locally without provider calls.
+
 ## How it works
 
     Your voice

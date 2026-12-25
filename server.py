@@ -8,7 +8,8 @@ from livekit import api
 from engine import Request, Action, choose, run
 from documents import extract, mock, pdf, synthetic_case
 from typing import Literal
-from engine import resolve
+from engine import resolve,portfolio
+from ledger import ORDERS, STATEMENT, rows, reconcile
 from speech import spoken
 import logging
 from functools import lru_cache
@@ -104,12 +105,12 @@ def transcribe(file:UploadFile):
         raise HTTPException(502,"Speech service failed. Try text input.")
 
 @app.post("/api/voice")
-def voice(file:UploadFile,case:str,offer:bool=False,document:str=""):
+def voice(file:UploadFile,case:str,offer:bool=False,document:str="",choice:Literal["PG-1045","PG-1046"]|None=None):
     start=time.perf_counter()
     clip=transcribe(file)
     stt_ms=round((time.perf_counter()-start)*1000)
     t=clip["text"]
-    result=turn(Request(text=t,case=case,offer=offer,document=document))
+    result=turn(Request(text=t,case=case,offer=offer,document=document,choice=choice))
     try:
         before=synthesize.cache_info().hits
         start=time.perf_counter()
@@ -141,3 +142,25 @@ def source(token:str,role:Literal["promise","statement"]):
     if token not in uploads or (role=="statement" and not uploads[token][1]):
         raise HTTPException(404)
     return Response(pdf(role),media_type="application/pdf",headers={"Cache-Control":"no-store"})
+
+
+@app.get("/api/ledger/statement")
+def statement_csv():
+    return Response(STATEMENT.read_bytes(),media_type="text/csv",
+                    headers={"Content-Disposition":"attachment; filename=credits.csv"})
+
+
+@app.post("/api/ledger")
+def ledger_view(case:str="PG-1044",choice:Literal["PG-1045","PG-1046"]|None=None,
+                file:UploadFile|None=None):
+    if case not in ORDERS:
+        raise HTTPException(422,"Unknown synthetic case")
+    entries=rows()
+    if file is not None:
+        if file.file.read(4097)!=STATEMENT.read_bytes():
+            raise HTTPException(422,"Only the supplied synthetic credits.csv is accepted.")
+        entries.extend(rows())
+    ledger=reconcile(entries,choice)
+    result=run(Request(case=case,text="refund",choice=choice),Action(tool="investigate_refund"),ledger=ledger)
+    result["summary"]=portfolio(ledger)
+    return result

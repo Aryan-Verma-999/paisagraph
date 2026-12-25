@@ -1,0 +1,5 @@
+transaction,account,date,amount_paise,reference,merchant
+CR-01,DEMO-4082,2026-10-16,150000,PG-1042,Demo Store
+CR-02,DEMO-4082,2026-10-16,60000,PG-1044,Demo Store
+CR-03,DEMO-4082,2026-10-18,90000,PG-1044,Demo Store
+CR-04,DEMO-4082,2026-10-19,40000,,Market

@@ -24,6 +24,7 @@ function App(){
  const [partial,caption]=useState("")
  const live=useRef({}),ref=useRef(),scroll=useRef(),dialog=useRef()
  const [docMode,setDocMode]=useState("mock")
+ const csv=useRef()
  const context=useRef({case:'PG-1042',offer:false,document:''})
  useEffect(()=>{fetch('/api/config').then(r=>r.json()).then(c=>{setConfig(c);setMode(c.single?'ptt':c.realtime?'live':c.voice?'clip':'text')}).catch(()=>warn('Start the local API on port 8000.'));return ()=>end()},[])
  useEffect(()=>{if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[log])
@@ -38,7 +39,7 @@ function App(){
  function receive(data){
   if(data.tool==='clarify'){
    dialog.current?.close();inspect(null);show(null);edit('');caption('')
-   context.current={case:data.case,offer:false,document:data.case==='upload'?context.current.document:''}
+   context.current={choice:context.current.choice,case:data.case,offer:false,document:data.case==='upload'?context.current.document:''}
    update([data]);return
   }
   if(data.case!=='upload')context.current.document=''
@@ -108,7 +109,7 @@ function App(){
        warn('Saaras v4 · '+clip.origin+' transcript. Review before sending. Sending uses model credits.')
        return
       }
-      const {audio,...data}=await post('voice?'+new URLSearchParams(context.current),form)
+      const {audio,...data}=await post('voice?'+new URLSearchParams(Object.entries(context.current).filter(([,v])=>v!=null)),form)
       if(a!==live.current)return
       receive(data)
       if(!audio){end();state('Ready');warn('Speech playback unavailable. See the text response.');return}
@@ -145,12 +146,26 @@ function App(){
    }
   }catch(e){if(a===live.current)fail(e)}
  }
+ async function ledger(caseId='PG-1044',choice=context.current.choice,file){
+  const params=new URLSearchParams({case:caseId})
+  if(choice)params.set('choice',choice)
+  const body=new FormData()
+  if(file)body.append('file',file)
+  state('Matching credits');warn('')
+  try{
+   const data=await post('ledger?'+params,body)
+   context.current.choice=choice
+   update([])
+   receive({...data,text:'Synthetic ledger · '+caseId})
+   state('Ready')
+  }catch(e){fail(e)}
+ }
  async function documents(statement){
   state('Reading PDFs');warn('');show(null);edit('');update([]);inspect(null)
-  context.current={case:'unresolved',document:'',offer:false}
+  context.current={choice:context.current.choice,case:'unresolved',document:'',offer:false}
   try{
    const data=await post('documents?mode='+docMode+'&statement='+statement,{})
-   context.current={case:'upload',document:data.document,offer:false}
+   context.current={choice:context.current.choice,case:'upload',document:data.document,offer:false}
    receive({...data,text:'Document AI · '+data.origin});state('Ready')
   }catch(e){fail(e)}
  }
@@ -170,14 +185,37 @@ function App(){
  {!log.length?<><b>Try asking</b><button disabled={busy} onClick={()=>ask('Mera refund abhi tak kyun nahi aaya?')}>Mera refund abhi tak kyun nahi aaya?</button></>:log.map((v,i)=><div key={i}><b>You</b>{v.text}<b>PaisaGraph {v.ms!=null&&<small> · {v.model?'Sarvam 105B': 'Local'} {v.route_ms!=null&&<> {v.route_ms} ms · Graph {v.graph_ms} ms · </>}Turn {v.ms||'<1'} ms</small>}</b>{v.synthesis&&<small>Saaras {v.transcription} {v.stt_ms} ms · Bulbul v4 Flash {v.synthesis} {v.tts_ms} ms</small>}<span lang="hi">{v.answer}</span></div>)}</div>
  <form onSubmit={e=>{e.preventDefault();ask(text)}}><input ref={ref} aria-label="Question" disabled={busy} value={text} maxLength={600} onChange={e=>type(e.target.value)} placeholder="Ask in Hindi, Hinglish or English…"/><button disabled={busy||!text.trim()} aria-label="Send question"><ArrowUp/></button></form>
  </section>
- <aside><div className="top"><span>Evidence</span><span>{context.current.case}</span></div>
+ <aside>
+ {!config.single&&<button className="ledgerOpen" disabled={busy} onClick={()=>ledger()}>Open refund ledger · Split credits</button>}
+ {fact?.summary&&<div className="ledger">
+ <small>Verified outstanding · Synthetic orders</small>
+ <h2 aria-live="polite">{fact.summary.value} total</h2>
+ {fact.summary.items.map(row=><button key={row.case} aria-pressed={fact.case===row.case} disabled={busy} onClick={()=>ledger(row.case)}>
+ <span>{row.case} · {row.item}<small>{row.credits.join(' + ')|| (row.pending.length?'CR-04 · Match needed':row.case==='PG-1043'?'Statement missing':'No verified match')}</small></span>
+ <strong>{row.value||'Excluded'}</strong></button>)}
+ <div><a href="/api/ledger/statement" download>Download credits.csv</a>
+ <input hidden ref={csv} type="file" accept=".csv" onChange={e=>{
+  const file=e.target.files[0];e.target.value=''
+  if(file)ledger(fact.case==='upload'?'PG-1044':fact.case,context.current.choice,file)
+ }}/>
+ <button disabled={busy} onClick={()=>csv.current.click()}>Reimport synthetic CSV</button></div>
+ {fact.summary.duplicates>0&&<p role="status">{fact.summary.duplicates} duplicate credits skipped. Total unchanged.</p>}
+ {context.current.choice&&<button disabled={busy} onClick={()=>ledger('PG-1045',null)}>Undo CR-04 match</button>}
+ </div>}
+ {fact?.status==='AMBIGUOUS'&&<div className="match">
+ <strong>Which order received CR-04?</strong>
+ <p>Market · 19 Oct · No order reference. Confirm only if you know.</p>
+ {['PG-1045','PG-1046'].map(id=><button key={id} disabled={busy} onClick={()=>ledger(id,id)}>Confirm {id} · {id==='PG-1045'?'Shoes':'Jacket'}</button>)}
+ <button disabled={busy} onClick={()=>ledger('PG-1044')}>Leave unmatched</button>
+ </div>}
+ <div className="top"><span>Evidence</span><span>{context.current.case}</span></div>
  {!fact?<div className="empty"><FileText/><h2>Follow the evidence</h2><p>Ask about a refund to see the promise, statement and remaining balance here.</p></div>:<>
  <h2>{fact.value} {fact.due===null?'balance':'outstanding'}</h2><small>{fact.status.replaceAll('_',' ')} · {fact.tool.replaceAll('_',' ')}</small>
  {fact.nodes.map(n=><React.Fragment key={n.id}><ArrowDown/><button className="node" onClick={()=>{inspect(n);dialog.current.showModal()}}><FileText/>{n.label}<strong>{n.value}</strong></button></React.Fragment>)}
  <div className="gap"><Link2Off/>{fact.due===null?'More evidence needed':'Remaining refund'} <strong>{fact.value}</strong></div>
  {draft!==''||fact.draft?<><textarea aria-label="Recovery draft" value={draft} onChange={e=>edit(e.target.value)}/><button onClick={()=>navigator.clipboard.writeText(draft).then(()=>warn('Copied. Nothing sent.')).catch(()=>warn('Select the draft to copy manually.'))}><Copy/>Copy draft</button></>:fact.due>0&&<button disabled={busy} onClick={()=>ask('Prepare recovery draft')}>Prepare recovery draft</button>}
  </>}
- {!config.single&&<div><label>Document AI <select disabled={busy} value={docMode} onChange={e=>{setDocMode(e.target.value);if(context.current.case==='upload'){show(null);edit('');update([]);context.current={case:'unresolved',offer:false,document:''}}}}>
+ {!config.single&&<div><label>Document AI <select disabled={busy} value={docMode} onChange={e=>{setDocMode(e.target.value);if(context.current.case==='upload'){show(null);edit('');update([]);context.current={choice:context.current.choice,case:'unresolved',offer:false,document:''}}}}>
  <option value="mock">Mock extraction</option><option value="cached">Cached live extraction</option></select></label>
  <button disabled={busy} onClick={()=>documents(true)}><Paperclip/>Promise + statement</button>
  <button disabled={busy} onClick={()=>documents(false)}>Promise only</button></div>}

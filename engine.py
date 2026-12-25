@@ -1,5 +1,6 @@
 """Case-scoped, read-only tools. Model output selects an operation, never facts."""
 import re
+from ledger import ORDERS, reconcile, rows
 from typing import Literal
 import networkx as nx
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,7 +10,8 @@ class Request(BaseModel):
     text: str = Field(min_length=1,max_length=600)
     offer: bool=False
     document: str=''
-    case: Literal["PG-1042","PG-1043","upload","unresolved"]="PG-1042"
+    choice: Literal["PG-1045","PG-1046"] | None=None
+    case: Literal["PG-1042","PG-1043","PG-1044","PG-1045","PG-1046","upload","unresolved"]="PG-1042"
 
 class Action(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -19,21 +21,40 @@ class Action(BaseModel):
 def money(p):
     return f"₹{p//100:,}"+(f".{p%100:02}" if p%100 else "")
 
-def sample(case):
+def portfolio(graph):
+    items=[]
+    for case in ORDERS:
+        order=graph.nodes[case]
+        due=order["due"]
+        items.append(dict(case=case,item=order["item"],due=due,
+                          value=money(due) if due is not None else None,
+                          pending=order["pending"],credits=order["credits"]))
+    verified=[item for item in items if item["due"] is not None and item["due"]>0]
+    total=sum(item["due"] for item in verified)
+    return dict(items=items,total=total,value=money(total),duplicates=graph.graph["duplicates"])
+
+
+def sample(case,ledger):
+    order=ledger.nodes[case]
     g=nx.DiGraph()
-    g.add_node("order",label="Order receipt",amount=249900,source=f"Demo Store · {case} · 12 Oct 2026 · UPI debit · account •4082")
-    g.add_node("promise",label="Refund promise",amount=249900,source=f"Demo Store · {case} · Refund approved 13 Oct · due 18 Oct 2026 · •4082")
+    for key,label,detail in [("order","Order receipt","12 Oct 2026"),
+                             ("promise","Refund promise","Approved 13 Oct · due 18 Oct 2026")]:
+        g.add_node(key,label=label,amount=order["amount"],
+                   source=f"{order['merchant']} · {case} · {order['item']} · {detail} · •4082")
     g.add_edge("promise","order",relation="REFERS_TO")
-    g.add_node("obligation",label="Refund obligation")
     g.add_edge("promise","obligation",relation="CREATES")
-    if case=="PG-1042":
-        g.add_node("credit",label="Statement credit",amount=150000,source=f"Demo bank · account •4082 · 12–20 Oct 2026 · 16 Oct · {case} · CR")
-        g.add_edge("credit","obligation",relation="SATISFIES")
+    if order["due"] is not None:
+        for tx in order["credits"]:
+            credit=ledger.nodes[tx]
+            g.add_node(tx,label="Credit "+tx,amount=credit["amount"],
+                       source=f"Demo bank · •4082 · {credit['record']['date']} · {tx} · {case} · CR")
+            g.add_edge(tx,"obligation",relation="SATISFIES")
     return g
 
 def choose(text):
     for pattern,tool in [
         ("send|भेज दो|bhej do|pay now","clarify"),
+        ("total|कुल|all open|sab milakar","list_open_obligations"),
         ("draft|ड्राफ्ट|message|remind|follow.?up|मैसेज","prepare_recovery_draft"),
         ("proof|सबूत|evidence|source|दिखा|dikha|statement dik","get_evidence_chain"),
         ("kitn|कित|balance|amount|बाकी|baaki|baki|remaining|how much","explain_outstanding_amount"),
@@ -44,13 +65,14 @@ def choose(text):
         return Action(tool="investigate_refund")
     return Action(tool="clarify")
 
-def run(req,action,upload=None):
+def run(req,action,upload=None,ledger=None):
     case=resolve(req)
     tool=action.tool
     if case=="unresolved" or tool=="clarify" or re.search("send|भेज दो|bhej do",req.text,re.I):
         return dict(case=case,tool="clarify",nodes=[],due=None,status="CLARIFY",
                     answer="कृपया सही केस नंबर बताइए।",draft=None,value=None)
-    g=sample(case) if case!="upload" else upload
+    ledger=ledger if ledger is not None else reconcile(rows(),req.choice)
+    g=sample(case,ledger) if case!="upload" else upload
     if g is None:raise ValueError("No upload")
     facts=nx.ancestors(g,"obligation") | nx.descendants(g,"promise") - {"obligation"}
     promise=g.nodes["promise"]["amount"]
@@ -61,9 +83,15 @@ def run(req,action,upload=None):
     status="INSUFFICIENT_EVIDENCE" if due is None else "PARTIALLY_SETTLED" if due else "SETTLED"
     nodes=[dict(id=k,**v,value=money(v["amount"])) for k,v in g.nodes(data=True) if k in facts and verified]
     draft=None
-    if tool=="list_open_obligations" and case!="upload":
-        result=run(Request(text="1042"),Action(tool="investigate_refund"))
-        answer=f"केस 1042 में {money(result['due'])} बाकी हैं। केस 1043 की स्टेटमेंट चाहिए।"
+    if tool=="list_open_obligations":
+        summary=portfolio(ledger)
+        parts=[f"{item['case']} में {item['value']}" for item in summary["items"] if item["due"]]
+        answer=f"कुल पुष्टि किया हुआ बकाया {summary['value']} है। "+", ".join(parts)+"। अधूरे केस शामिल नहीं हैं।"
+    elif case in ORDERS and ledger.nodes[case]["pending"]:
+        status="AMBIGUOUS"
+        answer="क्रेडिट CR-04 किस ऑर्डर का है? PG-1045 के जूते या PG-1046 की जैकेट?"
+    elif case in ORDERS and not verified and ledger.nodes[case]["covered"]:
+        answer="इस ऑर्डर का मिलान नहीं हुआ। कृपया बैंक का रिफंड रेफ़रेंस दीजिए।"
     elif not verified:
         answer="इस केस का पूरा बैंक स्टेटमेंट नहीं है। सही खाते का स्टेटमेंट दीजिए। अभी बकाया या देरी की पुष्टि नहीं कर सकती।"
     elif not due:
@@ -77,7 +105,8 @@ def run(req,action,upload=None):
         answer=f"{money(promise)} में से {money(paid)} वापस आए हैं। {money(due)} बाकी हैं।"
         if tool=='investigate_refund':answer+=" वजह रिकॉर्ड में नहीं है। क्या मैं फॉलो अप ड्राफ्ट बनाऊँ?"
     return dict(case=case,tool=tool,nodes=nodes,due=due,status=status,answer=answer,draft=draft,
-                value=money(due) if due is not None else "Unknown")
+                value=money(due) if due is not None else "Unknown",
+                summary=portfolio(ledger) if tool=="list_open_obligations" else None)
 
 
 def resolve(req):
@@ -87,7 +116,7 @@ def resolve(req):
     for digit,words in enumerate(["zero oh shunya शून्य जीरो ज़ीरो","one ek एक","two do दो","three teen तीन","four chaar char चार","five paanch पाँच","six chhe छह","seven saat सात","eight aath आठ","nine nau नौ"]):
         text=re.sub(r"(?<!\S)(?:"+"|".join(words.split())+r")(?!\S)",str(digit),text)
     text=re.sub(r"(?:1 thousand(?: and)?|1 हज़?ार|1 hazar|ten|दस|das) ","10 ",text)
-    text=re.sub(r"forty ([23])",r"4\1",text)
+    text=re.sub(r"forty ([23456])",r"4\1",text)
     text=re.sub("बयालीस|bayalis|bayaalis","42",text)
     text=re.sub("तैंतालीस|तिरतालीस|taintalis|taintaalis","43",text)
     text=re.sub(r"(?<=\d) (?=\d)","",text)
@@ -95,6 +124,6 @@ def resolve(req):
     if re.search(r"दूसर|dusra|second",text):ids.append("1043")
     if re.search(r"first case|पहला",text):ids.append("1042")
     if ids and (re.search(r"case|केस|pg|पीजी",text) or any(len(i)>=4 for i in ids) or text.isdigit()):
-        return "PG-"+ids[0] if len(set(ids))==1 and ids[0] in ("1042","1043") else "unresolved"
+        return "PG-"+ids[0] if len(set(ids))==1 and "PG-"+ids[0] in ORDERS else "unresolved"
     if re.search(r"\bcase\b|केस|\bpg\b|पीजी",text):return "unresolved"
     return req.case

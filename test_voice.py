@@ -127,3 +127,19 @@ def test_saaras_only(monkeypatch):
         assert record(b"silence").status_code==422
         provider.chat.completions_v2.assert_not_called()
         provider.text_to_speech.convert.assert_not_called()
+
+
+@pytest.mark.parametrize("text,expected",[
+    ("Case 1043.","PG-1043"),
+    ("Case 8888.","unresolved"),
+    ("Case. Ek shunya. Chatin.","unresolved"),
+    ("Case number, E K, 0, char, Teen.","unresolved"),
+    ("Case, E K, Shunya, Char, Teen.","unresolved"),
+])
+def test_saaras_case_replay(text,expected):
+    """Offline replay of Dec 25 synthetic speech transcripts."""
+    result=run(Request(text=text),choose(text))
+    assert result["case"]==expected
+    assert result["due"] is None and not result["nodes"] and not result["draft"]
+    if expected=="unresolved":
+        assert result["tool"]=="clarify"

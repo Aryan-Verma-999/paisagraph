@@ -37,11 +37,11 @@ The five operations are implemented as validated choices in a shared dispatcher.
 
 ## Sarvam integration status
 
-We are targeting ten products. Four have code paths awaiting live verification. None has a recorded live pass in this workspace.
+We are targeting ten products. Four have code paths awaiting live verification. Saaras REST has a recorded synthetic live run.
 
 | Product | Status | Proof required |
 | --- | --- | --- |
-| Saaras v4 | Wired | Transcribe a real Hinglish question and correctly capture a case switch |
+| Saaras v4 | Live REST, mixed results | Transcribe a real Hinglish question and correctly capture a case switch |
 | Sarvam 105B-Conversations | Wired | Select the correct allowed operation across multiple turns. Python supplies the amounts. |
 | Bulbul v4 Flash | Wired | Speak the correct Hindi answer and stop on interruption |
 | Document AI | Wired | Extract the promise and statement credit from a synthetic PDF and open the cited pages |
@@ -74,7 +74,7 @@ Keep React/Vite, FastAPI and NetworkX. Earlier architecture diagrams are histori
 | Keyless routing | 10 of 10 labeled prompts passed, included in the offline suite | Measure live tool selection across all attempted turns, including errors |
 | Playwright | Text fallback passed at 1440, 390 and 320 px | Test permission denial, interruption, reconnection, keyboard use and reduced motion |
 | Frontend build | Passed with a LiveKit bundle-size warning | Check first-load performance and audio startup |
-| Live voice and Document AI | Unverified | Record provider versions, sample counts, failures and redacted evidence |
+| End-to-end voice and Document AI | Unverified | Record provider versions, sample counts, failures and redacted evidence |
 
 Report microphone-end to first audible reply at p50 and p95 separately from server processing time. Measure interruption stop time, tool accuracy, verified match precision and recall, exact amount accuracy, false positives and correct abstentions. Keep synthetic benchmarks separate from live results.
 
@@ -106,3 +106,18 @@ Pre-live fixes committed in 4a67558. Test in order: Saaras, 105B, Bulbul, Docume
 Saaras v4 · Transcript only posts one recording to /api/transcribe and places the text in the editable question field. Do not press Send during transcription verification. Only the latest successful clip digest and transcript are cached in local process memory. No automatic SDK retries. No live calls yet.
 
 30 offline Python tests passed. Chrome passed keyless checks at 1440/390/320 px and a separate fake microphone test with mocked transcription. Production build passed with LiveKit size warning. Await approval for one real transcription.
+
+## Dec 25 · Live Saaras v4 REST results
+
+Six synthetic Windows Zira WAVs, codemix, automatic language detection. Six HTTP 200 responses with no retries, all en-IN. 26.754 seconds total, estimated ₹0.22 before tax. Cached locally under ignored .cache/saaras. Direct REST only. Browser microphone, native Hindi speech and 105B/Bulbul remain unverified.
+
+| Input target | Raw transcript | Request ms |
+|---|---|---:|
+| Refund question | Mera refund Abhi tak nahi aaya. | 5933 |
+| English 1043 | Case 1043. | 1050 |
+| Hindi 1043 | Case. Ek shunya. Chatin. | 1528 |
+| Unknown | Case 8888. | 501 |
+| Mixed digits | Case number, E K, 0, char, Teen. | 831 |
+| Hindi digits | Case, E K, Shunya, Char, Teen. | 974 |
+
+The question lost kyun. Offline routing selected PG-1043 for the English number and withheld all financial data on the four unresolved cases. Keep asking for clarification on malformed IDs. No more paid calls until approval.

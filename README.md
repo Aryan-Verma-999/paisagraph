@@ -16,10 +16,24 @@ The data in this example is synthetic.
 
 ## What it does
 
-- **Answers by voice.** Record a question and hear the reply.
-- **Shows its evidence.** Open the records behind each amount.
+- **Answers by voice.** Ask a question in Hindi or Hinglish and hear the reply.
+- **Shows the total you're owed.** Only verified balances are counted.
+- **Matches split refunds.** One refund can arrive as several credits.
+- **Asks when unsure.** If a credit could belong to two orders, you choose.
+- **Skips duplicates.** Uploading the same credit again doesn't count it twice.
 - **Says when it doesn't know.** Without a bank statement it gives no amount and no draft.
-- **Drafts a follow-up.** You edit and send it yourself. PaisaGraph cannot send messages or move money.
+- **Drafts a follow-up, in Marathi too.** You edit and send it. PaisaGraph cannot send messages or move money.
+
+## Sarvam products used
+
+| Product | Job in PaisaGraph | Tested live |
+| --- | --- | --- |
+| Saaras v4 | Hears the question | Yes |
+| Sarvam 105B | Picks one allowed operation | Yes |
+| Bulbul v4 Flash | Speaks the answer in Hindi | Yes |
+| Document AI | Reads the refund promise and bank statement | Yes |
+| Translate | Marathi answer and draft text for the demo refund | Yes |
+
 
 ## Synthetic refund ledger
 

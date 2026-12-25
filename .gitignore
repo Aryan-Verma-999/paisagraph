@@ -38,3 +38,7 @@ output/
 *.jpeg
 secrets*
 credentials*
+
+/PROJECT_STATUS.md
+/PRODUCT.md
+/DESIGN.md

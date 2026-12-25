@@ -37,7 +37,7 @@ For experimental LiveKit, also set `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT
 
 Local file timestamps place the React UI, initial Python graph, API, voice worker, document adapter, tests and architecture sketches on Dec 24, before the hackathon. Git history begins Dec 25 with that existing prototype. Earlier implementation details cannot be dated precisely from Git.
 
-Dec 25 work included case safeguards, speech formatting, timing instrumentation and one verified microphone turn using Saaras, 105B and Bulbul on synthetic records. Two live Basic Extract jobs also reproduced ₹999 from separate synthetic PDFs. LiveKit interruption remains unverified. See [test results](PROJECT_STATUS.md), [target design diagrams](docs/README.md) and the [keyless demo screenshot](output/playwright/voice-case-1440.png).
+Dec 25 work included case safeguards, speech formatting, timing instrumentation and one verified microphone turn using Saaras, 105B and Bulbul on synthetic records. Two live Basic Extract jobs also reproduced ₹999 from separate synthetic PDFs. LiveKit interruption remains unverified. See [target design diagrams](docs/README.md) and the [keyless demo screenshot](output/playwright/voice-case-1440.png).
 
 ## Verification scenarios (some require paid services)
 

@@ -51,7 +51,7 @@ dialog::backdrop{background:#172a4659}
 .ledger small{display:block;font-size:13px}
 .ledger strong{font-variant-numeric:tabular-nums;color:var(--ink)}
 .ledger [aria-pressed=true]{box-shadow:inset 3px 0 var(--action);padding-left:12px;background:#eef3ff}
-.ledger>div{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;font-size:14px}
+.ledger>div:not(.match){display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;font-size:14px}
 .ledger a{color:var(--action)}
 .ledger p{color:var(--verified)}
 .match{border:1px dashed var(--missing);padding:14px;border-radius:12px;color:var(--missing)}
@@ -83,3 +83,5 @@ form button:last-child{background:transparent;color:var(--action)}
 .docTools button{font-size:14px;display:inline-flex;margin-right:14px}
 .wave{height:60px}
 @media(max-width:820px){.ledger>button{font-size:14px;padding:10px 6px}.ledger small{max-width:165px}.ledger .casesTitle{gap:6px}.ledger>button>span{max-width:68%}.match button{font-size:14px}.ledger h1{margin-bottom:16px}.top span:first-child{font-size:14px}form{gap:2px}form input{font-size:15px}}
+
+@media(max-width:420px){.ledger>button>span{max-width:53%}.ledger>button strong{font-size:13px}}

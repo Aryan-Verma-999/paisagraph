@@ -174,14 +174,22 @@ function App(){
   }catch(e){fail(e)}
  }
  const busy=phase!=='Ready',voice=!!(live.current.room||live.current.rec)
+ const matchQuestion=(fact?.status==='AMBIGUOUS'||fact?.summary?.items.some(row=>row.pending.length))&&<div className="match">
+ <strong>Which order received credit CR-04?</strong>
+ <p>Market · 19 Oct · No order reference. Confirm only if you know.</p>
+ {['PG-1045','PG-1046'].map(id=><button key={id} disabled={busy} onClick={()=>ledger(id,id)}>{id==='PG-1045'?'Shoes':'Jacket'} · {id}</button>)}
+
+ </div>
  return <><header><strong><AudioLines/>PaisaGraph</strong><span className="modeBadge">{origin}</span></header>
  <main><section>
  {fact?.summary&&<div className="ledger">
  <small>Verified outstanding</small>
- <h1 aria-live="polite">{fact.summary.value} total</h1><div className="casesTitle">Open cases <small>Only verified balances count</small></div>
+ <h1 aria-live="polite">{fact.summary.value} total</h1>
+ {matchQuestion}
+ <div className="casesTitle">Open cases <small>Only verified balances count</small></div>
  {fact.summary.items.map(row=><button key={row.case} aria-pressed={fact.case===row.case} disabled={busy} onClick={()=>ledger(row.case)}>
  <span>{row.case} · {row.item}<small>{row.case==='PG-1042'?'Refund promise PDF · Bank statement':row.credits.join(' + ')|| (row.pending.length?'CR-04 · Match needed':row.case==='PG-1043'?'Statement missing':'No verified match')}</small></span>
- <strong>{row.value||'Excluded'}</strong></button>)}
+ <strong>{row.value||(row.case==='PG-1043'?'Needs statement':'Needs match')}</strong></button>)}
  <details><summary>Statement tools</summary><div><a href="/api/ledger/statement" download>Download credits.csv</a>
  <input hidden ref={csv} type="file" accept=".csv" onChange={e=>{
   const file=e.target.files[0];e.target.value=''
@@ -191,6 +199,7 @@ function App(){
  {fact.summary.duplicates>0&&<p role="status">{fact.summary.duplicates} duplicate credits skipped. Total unchanged.</p>}
  {context.current.choice&&<button disabled={busy} onClick={()=>ledger('PG-1045',null)}>Undo CR-04 match</button>}
  </div>}
+ {!fact?.summary&&matchQuestion}
  {!fact?.summary&&!config.single&&<button className="ledgerOpen" disabled={busy} onClick={()=>ledger('PG-1042')}>View all open cases</button>}
  <div className="top"><span>Conversation</span><select aria-label="Conversation mode" value={mode} disabled={busy||config.single} onChange={e=>setMode(e.target.value)}>
  <option value="live" disabled={!config.realtime}>LiveKit conversation</option><option value="clip" disabled={!config.voice}>Saaras v4 · Transcript only</option><option value="ptt" disabled={!config.voice}>Push-to-talk</option><option value="text">Text only</option></select></div>
@@ -204,16 +213,10 @@ function App(){
  {busy?<Square size={19}/>:<Mic size={22}/>}</button><button disabled={busy||!text.trim()} aria-label="Send question"><ArrowUp/></button></form>
  </section>
  <aside>
- {(fact?.status==='AMBIGUOUS'||fact?.summary?.items.some(row=>row.pending.length))&&<div className="match">
- <strong>Which order received credit CR-04?</strong>
- <p>Market · 19 Oct · No order reference. Confirm only if you know.</p>
- {['PG-1045','PG-1046'].map(id=><button key={id} disabled={busy} onClick={()=>ledger(id,id)}>{id==='PG-1045'?'Shoes':'Jacket'} · {id}</button>)}
-
- </div>}
  <div className="top"><span>Evidence</span><span>{context.current.case}</span></div>
  {!fact?<div className="empty"><FileText/><h2>Follow the evidence</h2><p>Ask about a refund to see the promise, statement and remaining balance here.</p></div>:<>
- <h2>{fact.value} {fact.due===null?'balance':'outstanding'}</h2><small>{fact.status.replaceAll('_',' ')} · {fact.tool.replaceAll('_',' ')}</small>
- {fact.nodes.map(n=><React.Fragment key={n.id}><ArrowDown/><button className="node" onClick={()=>{inspect(n);dialog.current.showModal()}}><FileText/>{n.label}<strong>{n.value}</strong></button></React.Fragment>)}
+ <h2>{fact.value} {fact.due===null?'balance':'outstanding'}</h2><small>{fact.status==='PARTIALLY_SETTLED'?'Partly refunded':fact.status.replaceAll('_',' ')+' · '+fact.tool.replaceAll('_',' ')}</small>
+ {fact.nodes.map((n,index)=><React.Fragment key={n.id}>{index>0&&<ArrowDown/>}<button className="node" onClick={()=>{inspect(n);dialog.current.showModal()}}><FileText/>{n.label}<strong>{n.value}</strong></button></React.Fragment>)}
  <div className="gap"><Link2Off/>{fact.due===null?'More evidence needed':'Not yet received'} <strong>{fact.value}</strong></div>
  {draft!==''||fact.draft?<><textarea aria-label="Recovery draft" value={draft} onChange={e=>edit(e.target.value)}/><button onClick={()=>navigator.clipboard.writeText(draft).then(()=>warn('Copied. Nothing sent.')).catch(()=>warn('Select the draft to copy manually.'))}><Copy/>Copy draft</button></>:fact.due>0&&<button disabled={busy} onClick={()=>ask('Prepare recovery draft')}>Prepare recovery draft</button>}
  </>}

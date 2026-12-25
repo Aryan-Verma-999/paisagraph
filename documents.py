@@ -101,7 +101,7 @@ def build(promise,statement=None):
         amount=int(rupees)*100+int(fraction.ljust(2,"0"))
         if not amount:raise ValueError("zero")
         node="promise" if role=="promise" else "credit"
-        g.add_node(node,label="Refund promise" if node=="promise" else "Statement credit",
+        g.add_node(node,label="Refund promise PDF" if node=="promise" else "Bank statement",
             amount=amount,source=f"{role}.pdf · {fields['ref']} · {fields['account']}",
             role=role,annotation=annotations["amount"])
         return fields

@@ -164,3 +164,8 @@ def ledger_view(case:str="PG-1044",choice:Literal["PG-1045","PG-1046"]|None=None
     result=run(Request(case=case,text="refund",choice=choice),Action(tool="investigate_refund"),ledger=ledger)
     result["summary"]=portfolio(ledger)
     return result
+
+
+@app.get("/api/fixtures/{role}")
+def fixture_pdf(role:Literal["promise","statement"]):
+    return Response(pdf(role),media_type="application/pdf")

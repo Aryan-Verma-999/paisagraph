@@ -19,7 +19,8 @@ def test_route(text,expected):
 
 def test_balance():
     x=run(Request(text="kitna"),choose("kitna"))
-    assert x["due"]==99900 and x["nodes"][1]["amount"]==249900
+    assert x["due"]==99900 and x["nodes"][0]["amount"]==249900
+    assert [n["label"] for n in x["nodes"]]==["Refund promise PDF","Bank statement"]
     assert all(n["source"] for n in x["nodes"])
 
 def test_abstain():

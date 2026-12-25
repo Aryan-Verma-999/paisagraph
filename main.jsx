@@ -24,9 +24,10 @@ function App(){
  const [partial,caption]=useState("")
  const live=useRef({}),ref=useRef(),scroll=useRef(),dialog=useRef()
  const [docMode,setDocMode]=useState("mock")
+ const [origin,setOrigin]=useState('Demo data')
  const csv=useRef()
  const context=useRef({case:'PG-1042',offer:false,document:''})
- useEffect(()=>{fetch('/api/config').then(r=>r.json()).then(c=>{setConfig(c);setMode(c.single?'ptt':c.realtime?'live':c.voice?'clip':'text')}).catch(()=>warn('Start the local API on port 8000.'));return ()=>end()},[])
+ useEffect(()=>{fetch('/api/config').then(r=>r.json()).then(c=>{setConfig(c);setMode(c.single?'ptt':c.realtime?'live':c.voice?'ptt':'text');if(!c.single)ledger('PG-1042',undefined,null,true)}).catch(()=>warn('Start the local API on port 8000.'));return ()=>end()},[])
  useEffect(()=>{if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[log])
  function end(){
   const a=live.current;live.current={}
@@ -37,6 +38,7 @@ function App(){
  }
  function fail(e){end();warn(e.message||'Unable to start. Try text instead.')}
  function receive(data){
+  setOrigin(data.model||data.transcription==='live'||data.synthesis==='live'?'Live':data.origin==='cached'||data.case==='upload'&&docMode==='cached'?'Cached':'Demo data')
   if(data.tool==='clarify'){
    dialog.current?.close();inspect(null);show(null);edit('');caption('')
    context.current={choice:context.current.choice,case:data.case,offer:false,document:data.case==='upload'?context.current.document:''}
@@ -54,12 +56,12 @@ function App(){
   warn('');type('');state('Thinking')
   try{receive({...await post('turn',{...context.current,text:q}),text:q});state('Ready')}catch(e){fail(e)}
  }
- async function start(){
+ async function start(channel=mode){
   warn('')
-  if(mode==='text'){warn(config.voice?'Choose voice mode above or type below.':'Voice needs a server-side Sarvam key. You can type below.');ref.current.focus();return}
+  if(channel==='text'){warn(config.voice?'Choose voice mode above or type below.':'Voice needs a server-side Sarvam key. You can type below.');ref.current.focus();return}
   end();const a=live.current;state('Connecting')
   try{
-   if(mode==='live'){
+   if(channel==='live'){
     const [{Room,RoomEvent},auth]=await Promise.all([import('livekit-client'),post('token',{...context.current,text:'connect'})])
     if(a!==live.current)return
     const room=a.room=new Room()
@@ -102,10 +104,11 @@ function App(){
      form.append('file',new Blob(parts,{type:mime}),'voice.'+mime.split('/')[1])
      const began=performance.now()
      try{
-      if(mode==='clip'){
+      if(channel==='clip'){
        const clip=await post('transcribe',form)
        if(a!==live.current)return
        end();state('Ready');type(clip.text)
+       setOrigin(clip.origin==='live'?'Live':'Cached')
        warn('Saaras v4 · '+clip.origin+' transcript. Review before sending. Sending uses model credits.')
        return
       }
@@ -146,7 +149,7 @@ function App(){
    }
   }catch(e){if(a===live.current)fail(e)}
  }
- async function ledger(caseId='PG-1044',choice=context.current.choice,file){
+ async function ledger(caseId='PG-1044',choice=context.current.choice,file,home=false){
   const params=new URLSearchParams({case:caseId})
   if(choice)params.set('choice',choice)
   const body=new FormData()
@@ -156,7 +159,8 @@ function App(){
    const data=await post('ledger?'+params,body)
    context.current.choice=choice
    update([])
-   receive({...data,text:'Synthetic ledger · '+caseId})
+   if(home){show(data);edit('');setOrigin('Demo data')}
+   else receive({...data,text:'Synthetic ledger · '+caseId})
    state('Ready')
   }catch(e){fail(e)}
  }
@@ -170,58 +174,57 @@ function App(){
   }catch(e){fail(e)}
  }
  const busy=phase!=='Ready',voice=!!(live.current.room||live.current.rec)
- return <><header><strong><AudioLines/>PaisaGraph</strong><span>{context.current.case==='upload'?'Document AI · '+docMode:'Synthetic case'} · {config.voice?'Sarvam AI':'Local text demo'}</span></header>
+ return <><header><strong><AudioLines/>PaisaGraph</strong><span className="modeBadge">{origin}</span></header>
  <main><section>
- <div className="top"><span>Conversation</span><select aria-label="Conversation mode" value={mode} disabled={busy||config.single} onChange={e=>setMode(e.target.value)}>
- <option value="live" disabled={!config.realtime}>LiveKit conversation</option><option value="clip" disabled={!config.voice}>Saaras v4 · Transcript only</option><option value="ptt" disabled={!config.voice}>Push-to-talk</option><option value="text">Text only</option></select></div>
- <h1>{busy?phase+'…':'Let’s trace your refund.'}</h1>
- <Signal level={level}/>
- <button className="start" disabled={busy&&!voice&&phase!=='Connecting'} onClick={()=>!busy?start():(mode==='ptt'||mode==='clip')&&phase==='Listening'?live.current.stop():end()}>
- {busy?<PhoneOff/>:<Mic/>}{!busy?((mode==='ptt'||mode==='clip')?'Record question':'Start conversation'):(mode==='ptt'||mode==='clip')&&phase==='Listening'?'Finish recording':'End conversation'}</button>
- <p className="hint" role="status">{phase} · {mode==='live'?'Speak naturally. Interrupt anytime.':(mode==='ptt'||mode==='clip')?(config.single?'One approved turn · 10 seconds maximum':'One clip per turn · 28s max · No automatic interruption'):config.voice?'Text mode':'Voice unavailable · Type a question below'}</p>
- {error&&<p role="alert">{error}</p>}
- {partial&&<p lang="hi">{partial}</p>}
- <div className="transcript" ref={scroll} role="log">
- {!log.length?<><b>Try asking</b><button disabled={busy} onClick={()=>ask('Mera refund abhi tak kyun nahi aaya?')}>Mera refund abhi tak kyun nahi aaya?</button></>:log.map((v,i)=><div key={i}><b>You</b>{v.text}<b>PaisaGraph {v.ms!=null&&<small> · {v.model?'Sarvam 105B': 'Local'} {v.route_ms!=null&&<> {v.route_ms} ms · Graph {v.graph_ms} ms · </>}Turn {v.ms||'<1'} ms</small>}</b>{v.synthesis&&<small>Saaras {v.transcription} {v.stt_ms} ms · Bulbul v4 Flash {v.synthesis} {v.tts_ms} ms</small>}<span lang="hi">{v.answer}</span></div>)}</div>
- <form onSubmit={e=>{e.preventDefault();ask(text)}}><input ref={ref} aria-label="Question" disabled={busy} value={text} maxLength={600} onChange={e=>type(e.target.value)} placeholder="Ask in Hindi, Hinglish or English…"/><button disabled={busy||!text.trim()} aria-label="Send question"><ArrowUp/></button></form>
- </section>
- <aside>
- {!config.single&&<button className="ledgerOpen" disabled={busy} onClick={()=>ledger()}>Open refund ledger · Split credits</button>}
  {fact?.summary&&<div className="ledger">
- <small>Verified outstanding · Synthetic orders</small>
- <h2 aria-live="polite">{fact.summary.value} total</h2>
+ <small>Verified outstanding</small>
+ <h1 aria-live="polite">{fact.summary.value} total</h1><div className="casesTitle">Open cases <small>Only verified balances count</small></div>
  {fact.summary.items.map(row=><button key={row.case} aria-pressed={fact.case===row.case} disabled={busy} onClick={()=>ledger(row.case)}>
- <span>{row.case} · {row.item}<small>{row.credits.join(' + ')|| (row.pending.length?'CR-04 · Match needed':row.case==='PG-1043'?'Statement missing':'No verified match')}</small></span>
+ <span>{row.case} · {row.item}<small>{row.case==='PG-1042'?'Refund promise PDF · Bank statement':row.credits.join(' + ')|| (row.pending.length?'CR-04 · Match needed':row.case==='PG-1043'?'Statement missing':'No verified match')}</small></span>
  <strong>{row.value||'Excluded'}</strong></button>)}
- <div><a href="/api/ledger/statement" download>Download credits.csv</a>
+ <details><summary>Statement tools</summary><div><a href="/api/ledger/statement" download>Download credits.csv</a>
  <input hidden ref={csv} type="file" accept=".csv" onChange={e=>{
   const file=e.target.files[0];e.target.value=''
   if(file)ledger(fact.case==='upload'?'PG-1044':fact.case,context.current.choice,file)
  }}/>
- <button disabled={busy} onClick={()=>csv.current.click()}>Reimport synthetic CSV</button></div>
+ <button disabled={busy} onClick={()=>csv.current.click()}>Reimport synthetic CSV</button></div></details>
  {fact.summary.duplicates>0&&<p role="status">{fact.summary.duplicates} duplicate credits skipped. Total unchanged.</p>}
  {context.current.choice&&<button disabled={busy} onClick={()=>ledger('PG-1045',null)}>Undo CR-04 match</button>}
  </div>}
- {fact?.status==='AMBIGUOUS'&&<div className="match">
- <strong>Which order received CR-04?</strong>
+ {!fact?.summary&&!config.single&&<button className="ledgerOpen" disabled={busy} onClick={()=>ledger('PG-1042')}>View all open cases</button>}
+ <div className="top"><span>Conversation</span><select aria-label="Conversation mode" value={mode} disabled={busy||config.single} onChange={e=>setMode(e.target.value)}>
+ <option value="live" disabled={!config.realtime}>LiveKit conversation</option><option value="clip" disabled={!config.voice}>Saaras v4 · Transcript only</option><option value="ptt" disabled={!config.voice}>Push-to-talk</option><option value="text">Text only</option></select></div>
+ {busy&&<Signal level={level}/>}
+ {busy&&<p className="hint" role="status">{phase} · {phase==='Listening'&&mode!=='live'?'Tap stop to finish recording':'Voice session'}</p>}
+ {error&&<p role="alert">{error}</p>}
+ {partial&&<p lang="hi">{partial}</p>}
+ <div className="transcript" ref={scroll} role="log">
+ {!log.length?<><b>Try asking</b><button disabled={busy} onClick={()=>ask('Mera refund abhi tak kyun nahi aaya?')}>Mera refund abhi tak kyun nahi aaya?</button></>:log.map((v,i)=><div key={i}><b>You</b>{v.text}<b>PaisaGraph {v.ms!=null&&<small> · {v.model?'Sarvam 105B': 'Local'} {v.route_ms!=null&&<> {v.route_ms} ms · Graph {v.graph_ms} ms · </>}Turn {v.ms||'<1'} ms</small>}</b>{v.synthesis&&<small>Saaras {v.transcription} {v.stt_ms} ms · Bulbul v4 Flash {v.synthesis} {v.tts_ms} ms</small>}<span lang="hi">{v.answer}</span></div>)}</div>
+ <form onSubmit={e=>{e.preventDefault();ask(text)}}><input ref={ref} aria-label="Question" disabled={busy} value={text} maxLength={600} onChange={e=>type(e.target.value)} placeholder="Ask about a refund…"/><button type="button" className="microphone" disabled={busy&&!voice&&phase!=='Connecting'} aria-label={busy?(phase==='Listening'&&mode!=='live'?'Finish recording':'End conversation'):'Record question'} title={busy?'Stop':'Record question'} onClick={()=>!busy?start(mode==='text'&&config.voice?'ptt':mode):mode!=='live'&&phase==='Listening'?live.current.stop():end()}>
+ {busy?<Square size={19}/>:<Mic size={22}/>}</button><button disabled={busy||!text.trim()} aria-label="Send question"><ArrowUp/></button></form>
+ </section>
+ <aside>
+ {(fact?.status==='AMBIGUOUS'||fact?.summary?.items.some(row=>row.pending.length))&&<div className="match">
+ <strong>Which order received credit CR-04?</strong>
  <p>Market · 19 Oct · No order reference. Confirm only if you know.</p>
- {['PG-1045','PG-1046'].map(id=><button key={id} disabled={busy} onClick={()=>ledger(id,id)}>Confirm {id} · {id==='PG-1045'?'Shoes':'Jacket'}</button>)}
- <button disabled={busy} onClick={()=>ledger('PG-1044')}>Leave unmatched</button>
+ {['PG-1045','PG-1046'].map(id=><button key={id} disabled={busy} onClick={()=>ledger(id,id)}>{id==='PG-1045'?'Shoes':'Jacket'} · {id}</button>)}
+
  </div>}
  <div className="top"><span>Evidence</span><span>{context.current.case}</span></div>
  {!fact?<div className="empty"><FileText/><h2>Follow the evidence</h2><p>Ask about a refund to see the promise, statement and remaining balance here.</p></div>:<>
  <h2>{fact.value} {fact.due===null?'balance':'outstanding'}</h2><small>{fact.status.replaceAll('_',' ')} · {fact.tool.replaceAll('_',' ')}</small>
  {fact.nodes.map(n=><React.Fragment key={n.id}><ArrowDown/><button className="node" onClick={()=>{inspect(n);dialog.current.showModal()}}><FileText/>{n.label}<strong>{n.value}</strong></button></React.Fragment>)}
- <div className="gap"><Link2Off/>{fact.due===null?'More evidence needed':'Remaining refund'} <strong>{fact.value}</strong></div>
+ <div className="gap"><Link2Off/>{fact.due===null?'More evidence needed':'Not yet received'} <strong>{fact.value}</strong></div>
  {draft!==''||fact.draft?<><textarea aria-label="Recovery draft" value={draft} onChange={e=>edit(e.target.value)}/><button onClick={()=>navigator.clipboard.writeText(draft).then(()=>warn('Copied. Nothing sent.')).catch(()=>warn('Select the draft to copy manually.'))}><Copy/>Copy draft</button></>:fact.due>0&&<button disabled={busy} onClick={()=>ask('Prepare recovery draft')}>Prepare recovery draft</button>}
  </>}
- {!config.single&&<div><label>Document AI <select disabled={busy} value={docMode} onChange={e=>{setDocMode(e.target.value);if(context.current.case==='upload'){show(null);edit('');update([]);context.current={choice:context.current.choice,case:'unresolved',offer:false,document:''}}}}>
+ {!config.single&&<div className="docTools"><label>Document AI <select disabled={busy} value={docMode} onChange={e=>{setDocMode(e.target.value);if(context.current.case==='upload'){show(null);edit('');update([]);context.current={choice:context.current.choice,case:'unresolved',offer:false,document:''}}}}>
  <option value="mock">Mock extraction</option><option value="cached">Cached live extraction</option></select></label>
  <button disabled={busy} onClick={()=>documents(true)}><Paperclip/>Promise + statement</button>
  <button disabled={busy} onClick={()=>documents(false)}>Promise only</button></div>}
 
  </aside></main>
  <dialog ref={dialog}><button aria-label="Close" onClick={()=>dialog.current.close()}><X/></button><h2>{source?.label} · {source?.value}</h2><p>{source?.source}</p>
+ {source?.pdf&&<a href={'/api/fixtures/'+source.pdf+'#page=1'} target="_blank" rel="noreferrer">Open page 1</a>}
  {source?.annotation&&<><p>Confidence {source.annotation.confidence}</p>{source.annotation.sources.map((s,i)=><p key={i}><a target="_blank" rel="noreferrer" href={'/api/source/'+context.current.document+'/'+source.role+'#page='+s.page_num}>Open page {s.page_num}</a> · {s.bbox_norm?.join(', ')}</p>)}</>}</dialog></>
 }
 createRoot(document.getElementById('root')).render(<App/>)

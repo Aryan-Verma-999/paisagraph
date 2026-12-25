@@ -49,6 +49,11 @@ def sample(case,ledger):
             g.add_node(tx,label="Credit "+tx,amount=credit["amount"],
                        source=f"Demo bank · •4082 · {credit['record']['date']} · {tx} · {case} · CR")
             g.add_edge(tx,"obligation",relation="SATISFIES")
+    if case=="PG-1042":
+        g.remove_node("order")
+        g.nodes["promise"].update(label="Refund promise PDF",pdf="promise")
+        if "CR-01" in g:
+            g.nodes["CR-01"].update(label="Bank statement",pdf="statement")
     return g
 
 def choose(text):

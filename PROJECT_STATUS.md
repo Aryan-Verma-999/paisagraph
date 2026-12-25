@@ -129,3 +129,14 @@ One sarvam-105b-conversations call, 146 input and 9 output tokens. Returned inve
 ## Live Bulbul on synthetic answer
 
 Bulbul v4 Flash, aparna_hi_customer, 163 characters, 2190 ms, 9.92 seconds of WAV saved locally. One request, no retries. Pronunciation awaits listening review. Combined provider and engine timings from separate runs total 9.761 seconds, excluding browser capture, playback startup and client initialization. Estimated 105B plus Bulbul ₹0.328 before taxes.
+
+## Real microphone comparison · Saaras v4 codemix
+
+Two local WebM recordings (7.68 s and 6.66 s), each submitted with unknown and hi-IN. Four HTTP 200 responses, zero retries. Estimated ₹0.234 before taxes. Raw clips and response caches excluded from Git.
+
+| Prompt | Auto ms | Hindi hint ms | Result |
+| --- | ---: | ---: | --- |
+| Refund | 1104 | 966 | Identical transcripts, why retained |
+| Case number | 802 | 1000 | Identical transcripts, correct ID but case word misheard |
+
+Auto detected hi-IN for both. Keep unknown as default. Offline replay returned PG-1042 due 99900 paise for the question and PG-1043 with no balance, evidence or draft for the number. No new model routing or synthesis. Two clips cannot establish a speed advantage.

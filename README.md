@@ -37,7 +37,7 @@ For experimental LiveKit, also set `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT
 
 Local file timestamps place the React UI, initial Python graph, API, voice worker, document adapter, tests and architecture sketches on Dec 24, before the hackathon. Git history begins Dec 25 with that existing prototype. Earlier implementation details cannot be dated precisely from Git.
 
-Dec 25 work included case safeguards, speech formatting, timing instrumentation and one verified microphone turn using Saaras, 105B and Bulbul on synthetic records. LiveKit interruption and Document AI remain unverified. See [test results](PROJECT_STATUS.md), [target design diagrams](docs/README.md) and the [keyless demo screenshot](output/playwright/voice-case-1440.png).
+Dec 25 work included case safeguards, speech formatting, timing instrumentation and one verified microphone turn using Saaras, 105B and Bulbul on synthetic records. Two live Basic Extract jobs also reproduced ₹999 from separate synthetic PDFs. LiveKit interruption remains unverified. See [test results](PROJECT_STATUS.md), [target design diagrams](docs/README.md) and the [keyless demo screenshot](output/playwright/voice-case-1440.png).
 
 ## Verification scenarios (some require paid services)
 
@@ -45,9 +45,9 @@ Dec 25 work included case safeguards, speech formatting, timing instrumentation 
 2. In experimental LiveKit, interrupt with “Kitna baaki hai?” Verify playback stops and explain_outstanding_amount keeps PG-1042. Ask “Saboot dikhao” and open the credit. Check get_evidence_chain.
 3. Say “Draft banao”. Verify prepare_recovery_draft produces editable text only. Say “Case 1043” then “Draft banao”. Verify the missing statement request and no amount or draft. Ask “List all open” to test list_open_obligations.
 4. Record expected and observed tool names for every turn including failures. Report exact matches / all turns. Browser console reports thinking-to-speaking state intervals and push-to-talk stop-to-playback. These are different from acoustic end-to-end latency. Measure microphone-end to first audible reply separately using a consented recording.
-5. Select Document AI → Mock extraction → Promise + statement to reproduce ₹999. Open the source links, then select Promise only to verify abstention. The mock supplies synthetic fields without reading the PDFs. Cached live extraction reads local results only. Arbitrary file uploads are disabled for this synthetic demo.
+5. Select Document AI → Mock extraction → Promise + statement to reproduce ₹999. Open the source links, then select Promise only to verify abstention. The mock supplies synthetic fields without reading the PDFs. Cached live extraction requires existing local results in `.cache/doc-ai/`. These are excluded from Git. Run `.venv\Scripts\python documents.py --cached` to replay them without network access. Arbitrary file uploads are disabled for this synthetic demo.
 
-Run .venv\Scripts\python -m pytest -q, npm.cmd test (Chrome required), npm.cmd run build. Browser tests force keyless mode. Screenshots are in output/playwright/voice-*.png.
+Run .venv\Scripts\python -m pytest -q, npm.cmd test (Chrome required), npm.cmd run build. Browser tests force keyless mode. Test screenshots go to `output/playwright/runs/`.
 
 ## Boundaries
 

@@ -22,7 +22,8 @@ function Signal({level}){
 function App(){
  const [config,setConfig]=useState({}),[mode,setMode]=useState('text'),[phase,state]=useState('Ready'),[log,update]=useState([]),[fact,show]=useState(null),[error,warn]=useState(''),[text,type]=useState(''),[level,meter]=useState(0),[draft,edit]=useState(''),[source,inspect]=useState(null)
  const [partial,caption]=useState("")
- const live=useRef({}),ref=useRef(),scroll=useRef(),dialog=useRef(),[docMode,setDocMode]=useState("mock")
+ const live=useRef({}),ref=useRef(),scroll=useRef(),dialog=useRef()
+ const [docMode,setDocMode]=useState("mock")
  const context=useRef({case:'PG-1042',offer:false,document:''})
  useEffect(()=>{fetch('/api/config').then(r=>r.json()).then(c=>{setConfig(c);setMode(c.single?'ptt':c.realtime?'live':c.voice?'clip':'text')}).catch(()=>warn('Start the local API on port 8000.'));return ()=>end()},[])
  useEffect(()=>{if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[log])

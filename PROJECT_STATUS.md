@@ -140,3 +140,9 @@ Two local WebM recordings (7.68 s and 6.66 s), each submitted with unknown and h
 | Case number | 802 | 1000 | Identical transcripts, correct ID but case word misheard |
 
 Auto detected hi-IN for both. Keep unknown as default. Offline replay returned PG-1042 due 99900 paise for the question and PG-1043 with no balance, evidence or draft for the number. No new model routing or synthesis. Two clips cannot establish a speed advantage.
+
+## One complete live push-to-talk turn
+
+One real microphone turn on synthetic PG-1042. Saaras 1433 ms, 105B routing 1160 ms, NetworkX 6.313 ms, Bulbul 2293 ms. Correct investigate_refund and ₹999. Stop click to estimated first non-silent browser output 5246 ms using AudioContext output timestamp and amplitude threshold 0.005. This is one observation, not an acoustic measurement. No retries. Private screen state and 10.08 second reply WAV excluded from Git.
+
+36 offline Python tests passed, including one-use guard. Chrome keyless layouts and mocked capture passed. Production build passed with LiveKit chunk warning.

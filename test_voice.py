@@ -148,3 +148,24 @@ def test_saaras_case_replay(text,expected):
     assert result["due"] is None and not result["nodes"] and not result["draft"]
     if expected=="unresolved":
         assert result["tool"]=="clarify"
+
+
+def test_single_turn_guard(tmp_path,monkeypatch):
+    from fastapi.testclient import TestClient
+    from unittest.mock import Mock
+    import single_turn, wave, io
+    fake=Mock(return_value={"audio":"YWJj","due":99900})
+    monkeypatch.setattr(single_turn,"voice",fake)
+    monkeypatch.setattr(single_turn,"folder",tmp_path)
+    clip=io.BytesIO()
+    with wave.open(clip,"wb") as wav:
+        wav.setparams((1,2,16000,0,"NONE",""))
+        wav.writeframes(bytes(32000))
+    url="http://127.0.0.1:8766"
+    files={"file":("voice.wav",clip.getvalue(),"audio/wav")}
+    with TestClient(single_turn.app,base_url=url) as client:
+        assert client.post("/api/voice",files=files).status_code==403
+        client.headers["origin"]=url
+        assert client.post("/api/voice",files=files).status_code==200
+        assert client.post("/api/voice",files=files).status_code==409
+        assert fake.call_count==1 and (tmp_path/"reply.wav").read_bytes()==b"abc"

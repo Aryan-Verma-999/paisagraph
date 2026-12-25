@@ -24,7 +24,7 @@ function App(){
  const [partial,caption]=useState("")
  const live=useRef({}),ref=useRef(),scroll=useRef(),dialog=useRef(),file=useRef()
  const context=useRef({case:'PG-1042',offer:false,document:''})
- useEffect(()=>{fetch('/api/config').then(r=>r.json()).then(c=>{setConfig(c);setMode(c.realtime?'live':c.voice?'clip':'text')}).catch(()=>warn('Start the local API on port 8000.'));return ()=>end()},[])
+ useEffect(()=>{fetch('/api/config').then(r=>r.json()).then(c=>{setConfig(c);setMode(c.single?'ptt':c.realtime?'live':c.voice?'clip':'text')}).catch(()=>warn('Start the local API on port 8000.'));return ()=>end()},[])
  useEffect(()=>{if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[log])
  function end(){
   const a=live.current;live.current={}
@@ -90,6 +90,7 @@ function App(){
     const bins=new Uint8Array(128)
     a.levels=setInterval(()=>{an.getByteFrequencyData(bins);meter(Math.max(...bins)/255)},80)
     const rec=a.rec=new MediaRecorder(stream),parts=[]
+    a.stop=()=>{a.stopped=performance.now();rec.stop()}
     rec.ondataavailable=e=>parts.push(e.data)
     rec.onstop=async()=>{
      stream.getTracks().forEach(t=>t.stop());clearTimeout(a.timeout)
@@ -110,13 +111,36 @@ function App(){
       if(a!==live.current)return
       receive(data)
       if(!audio){end();state('Ready');warn('Speech playback unavailable. See the text response.');return}
+      if(config.single){
+       const buffer=await ctx.decodeAudioData(Uint8Array.from(atob(audio),c=>c.charCodeAt(0)).buffer)
+       const first=buffer.getChannelData(0).findIndex(v=>Math.abs(v)>=0.005)
+       if(first<0)throw Error('Silent reply')
+       await ctx.resume()
+       const src=ctx.createBufferSource()
+       src.buffer=buffer;src.connect(ctx.destination)
+       const when=ctx.currentTime+0.02
+       src.start(when);state('Speaking')
+       const onset=when+first/buffer.sampleRate
+       src.onended=()=>end()
+       const watch=setInterval(()=>{
+        const stamp=ctx.getOutputTimestamp()
+        if(stamp.contextTime>=onset||ctx.state==='closed'){
+         clearInterval(watch)
+         if(stamp.contextTime<onset)return
+         const ms=Math.round(stamp.performanceTime-(stamp.contextTime-onset)*1000-a.stopped)
+         warn('Stop to first output · '+ms+' ms')
+         requestAnimationFrame(()=>requestAnimationFrame(()=>post('snapshot',{ms,html:document.documentElement.outerHTML}).catch(()=>warn('Snapshot failed'))))
+        }
+       },20)
+       return
+      }
       const sound=a.audio=new Audio('data:audio/wav;base64,'+audio)
       ctx.createMediaElementSource(sound).connect(an);an.connect(ctx.destination)
       sound.onended=()=>{if(a===live.current)end()}
       await sound.play();console.info('Stop to playback ms',Math.round(performance.now()-began));state('Speaking')
      }catch(e){if(a===live.current)fail(e)}
     }
-    rec.start();state('Listening');a.timeout=setTimeout(()=>{if(rec.state==='recording')rec.stop()},28000)
+    rec.start();state('Listening');a.timeout=setTimeout(()=>{if(rec.state==='recording')a.stop()},config.single?10000:28000)
    }
   }catch(e){if(a===live.current)fail(e)}
  }
@@ -129,13 +153,13 @@ function App(){
  const busy=phase!=='Ready',voice=!!(live.current.room||live.current.rec)
  return <><header><strong><AudioLines/>PaisaGraph</strong><span>{context.current.case==='upload'?'Uploaded PDF':'Synthetic case'} · {config.voice?'Sarvam AI':'Local text demo'}</span></header>
  <main><section>
- <div className="top"><span>Conversation</span><select aria-label="Conversation mode" value={mode} disabled={busy} onChange={e=>setMode(e.target.value)}>
+ <div className="top"><span>Conversation</span><select aria-label="Conversation mode" value={mode} disabled={busy||config.single} onChange={e=>setMode(e.target.value)}>
  <option value="live" disabled={!config.realtime}>LiveKit conversation</option><option value="clip" disabled={!config.voice}>Saaras v4 · Transcript only</option><option value="ptt" disabled={!config.voice}>Push-to-talk</option><option value="text">Text only</option></select></div>
  <h1>{busy?phase+'…':'Let’s trace your refund.'}</h1>
  <Signal level={level}/>
- <button className="start" disabled={busy&&!voice&&phase!=='Connecting'} onClick={()=>!busy?start():(mode==='ptt'||mode==='clip')&&phase==='Listening'?live.current.rec.stop():end()}>
+ <button className="start" disabled={busy&&!voice&&phase!=='Connecting'} onClick={()=>!busy?start():(mode==='ptt'||mode==='clip')&&phase==='Listening'?live.current.stop():end()}>
  {busy?<PhoneOff/>:<Mic/>}{!busy?((mode==='ptt'||mode==='clip')?'Record question':'Start conversation'):(mode==='ptt'||mode==='clip')&&phase==='Listening'?'Finish recording':'End conversation'}</button>
- <p className="hint" role="status">{phase} · {mode==='live'?'Speak naturally. Interrupt anytime.':(mode==='ptt'||mode==='clip')?'One clip per turn · 28s max · No automatic interruption':config.voice?'Text mode':'Voice unavailable · Type a question below'}</p>
+ <p className="hint" role="status">{phase} · {mode==='live'?'Speak naturally. Interrupt anytime.':(mode==='ptt'||mode==='clip')?(config.single?'One approved turn · 10 seconds maximum':'One clip per turn · 28s max · No automatic interruption'):config.voice?'Text mode':'Voice unavailable · Type a question below'}</p>
  {error&&<p role="alert">{error}</p>}
  {partial&&<p lang="hi">{partial}</p>}
  <div className="transcript" ref={scroll} role="log">

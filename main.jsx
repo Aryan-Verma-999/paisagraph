@@ -1,3 +1,4 @@
+import {languages,displayText} from './languages.js'
 import React,{useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Mic,PhoneOff,ArrowUp,Paperclip,FileText,AudioLines,Square,X,Link2Off,ArrowDown,Copy} from 'lucide-react'
@@ -37,11 +38,14 @@ function App(){
   caption("");meter(0);state('Ready')
  }
  function fail(e){end();warn(e.message||'Unable to start. Try text instead.')}
- const [mr,setMr]=useState(false),[mrEdit,setMrEdit]=useState(null)
- const useMarathi=mr&&!!fact?.mr?.draft
- const draft=useMarathi?(mrEdit??fact.mr.draft):original
+ const [language,setLanguage]=useState('hi'),[edits,setEdits]=useState({})
+ const draft=language==='hi'?original:(edits[language]??displayText(fact,language)?.draft??'')
+ function changeDraft(value){
+  if(language==='hi') edit(value)
+  else setEdits(old=>({...old,[language]:value}))
+ }
  function receive(data){
-  setMrEdit(null)
+  if(data.nodes) setEdits({})
   setOrigin(data.model||data.transcription==='live'||data.synthesis==='live'?'Live':data.origin==='cached'||data.case==='upload'&&docMode==='cached'?'Cached':'Demo data')
   if(data.tool==='clarify'){
    dialog.current?.close();inspect(null);show(null);edit('');caption('')
@@ -212,11 +216,11 @@ function App(){
  {error&&<p role="alert">{error}</p>}
  {partial&&<p lang="hi">{partial}</p>}
  <label className="top">Answers &amp; drafts
- <select value={mr?'mr':'hi'} onChange={e=>setMr(e.target.value==='mr')}>
- <option value="hi">Hindi</option><option value="mr" lang="mr">मराठी</option>
+ <select value={language} onChange={e=>setLanguage(e.target.value)}>
+ {Object.entries(languages).map(([code,label])=><option key={code} value={code} lang={code}>{label}</option>)}
  </select></label>
  <div className="transcript" ref={scroll} role="log">
- {!log.length?<><b>Try asking</b><button disabled={busy} onClick={()=>ask('Mera refund abhi tak kyun nahi aaya?')}>Mera refund abhi tak kyun nahi aaya?</button></>:log.map((v,i)=><div key={i}><b>You</b>{v.text}<b>PaisaGraph {v.ms!=null&&<small> · {v.model?'Sarvam 105B': 'Local'} {v.route_ms!=null&&<> {v.route_ms} ms · Graph {v.graph_ms} ms · </>}Turn {v.ms||'<1'} ms</small>}</b>{v.synthesis&&<small>Saaras {v.transcription} {v.stt_ms} ms · Bulbul v4 Flash {v.synthesis} {v.tts_ms} ms</small>}{mr&&v.mr?<><small> ? {v.mr.origin}</small><span lang="mr">{v.mr.answer}</span></>:<span lang="hi">{v.answer}</span>}</div>)}</div>
+ {!log.length?<><b>Try asking</b><button disabled={busy} onClick={()=>ask('Mera refund abhi tak kyun nahi aaya?')}>Mera refund abhi tak kyun nahi aaya?</button></>:log.map((v,i)=><div key={i}><b>You</b>{v.text}<b>PaisaGraph {v.ms!=null&&<small> · {v.model?'Sarvam 105B': 'Local'} {v.route_ms!=null&&<> {v.route_ms} ms · Graph {v.graph_ms} ms · </>}Turn {v.ms||'<1'} ms</small>}</b>{v.synthesis&&<small>Saaras {v.transcription} {v.stt_ms} ms · Bulbul v4 Flash {v.synthesis} {v.tts_ms} ms</small>}<TranslatedAnswer turn={v} language={language}/></div>)}</div>
  <form onSubmit={e=>{e.preventDefault();ask(text)}}><input ref={ref} aria-label="Question" disabled={busy} value={text} maxLength={600} onChange={e=>type(e.target.value)} placeholder="Ask about a refund…"/><button type="button" className="microphone" disabled={busy&&!voice&&phase!=='Connecting'} aria-label={busy?(phase==='Listening'&&mode!=='live'?'Finish recording':'End conversation'):'Record question'} title={busy?'Stop':'Record question'} onClick={()=>!busy?start(mode==='text'&&config.voice?'ptt':mode):mode!=='live'&&phase==='Listening'?live.current.stop():end()}>
  {busy?<Square size={19}/>:<Mic size={22}/>}</button><button disabled={busy||!text.trim()} aria-label="Send question"><ArrowUp/></button></form>
  </section>
@@ -226,7 +230,7 @@ function App(){
  <h2>{fact.value} {fact.due===null?'balance':'outstanding'}</h2><small>{fact.status==='PARTIALLY_SETTLED'?'Partly refunded':fact.status.replaceAll('_',' ')+' · '+fact.tool.replaceAll('_',' ')}</small>
  {fact.nodes.map((n,index)=><React.Fragment key={n.id}>{index>0&&<ArrowDown/>}<button className="node" onClick={()=>{inspect(n);dialog.current.showModal()}}><FileText/>{n.label}<strong>{n.value}</strong></button></React.Fragment>)}
  <div className="gap"><Link2Off/>{fact.due===null?'More evidence needed':'Not yet received'} <strong>{fact.value}</strong></div>
- {draft!==''||fact.draft?<><textarea aria-label="Recovery draft" lang={useMarathi?"mr":"hi"} value={draft} onChange={e=>(useMarathi?setMrEdit:edit)(e.target.value)}/><button onClick={()=>navigator.clipboard.writeText(draft).then(()=>warn('Copied. Nothing sent.')).catch(()=>warn('Select the draft to copy manually.'))}><Copy/>Copy draft</button></>:fact.due>0&&<button disabled={busy} onClick={()=>ask('Prepare recovery draft')}>Prepare recovery draft</button>}
+ {draft!==''||fact.draft?<><textarea aria-label="Recovery draft" lang={language} value={draft} onChange={e=>changeDraft(e.target.value)}/><button onClick={()=>navigator.clipboard.writeText(draft).then(()=>warn('Copied. Nothing sent.')).catch(()=>warn('Select the draft to copy manually.'))}><Copy/>Copy draft</button></>:fact.due>0&&<button disabled={busy} onClick={()=>ask('Prepare recovery draft')}>Prepare recovery draft</button>}
  </>}
  {!config.single&&<div className="docTools"><label>Document AI <select disabled={busy} value={docMode} onChange={e=>{setDocMode(e.target.value);if(context.current.case==='upload'){show(null);edit('');update([]);context.current={choice:context.current.choice,case:'unresolved',offer:false,document:''}}}}>
  <option value="mock">Mock extraction</option><option value="cached">Cached live extraction</option></select></label>
@@ -239,3 +243,9 @@ function App(){
  {source?.annotation&&<><p>Confidence {source.annotation.confidence}</p>{source.annotation.sources.map((s,i)=><p key={i}><a target="_blank" rel="noreferrer" href={'/api/source/'+context.current.document+'/'+source.role+'#page='+s.page_num}>Open page {s.page_num}</a> · {s.bbox_norm?.join(', ')}</p>)}</>}</dialog></>
 }
 createRoot(document.getElementById('root')).render(<App/>)
+
+function TranslatedAnswer({turn,language}){
+ const result=displayText(turn,language)
+ const original=result===turn
+ return <>{!original&&<small> &middot; {result.origin}</small>}<span lang={original?'hi':language}>{result.answer}</span></>
+}

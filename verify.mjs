@@ -51,6 +51,22 @@ try{
  assert.match(await message.inputValue(),/PG-1042 .*2026-10-18.*₹2,499.*₹1,500.*₹999.*सांगा/)
  await shot('marathi')
  await message.fill('नमस्कार')
+ const scripts={en:/Refund/,bn:/\p{Script=Bengali}/u,gu:/\p{Script=Gujarati}/u,
+   kn:/\p{Script=Kannada}/u,ml:/\p{Script=Malayalam}/u,or:/\p{Script=Oriya}/u,
+   pa:/\p{Script=Gurmukhi}/u,ta:/\p{Script=Tamil}/u,te:/\p{Script=Telugu}/u}
+ for(const [code,script] of Object.entries(scripts)){
+   await language.selectOption(code)
+   const draft=await message.inputValue()
+   const answer=await p.locator('.transcript span[lang="'+code+'"]').first().innerText()
+   for(const value of [answer,draft]){
+     assert.match(value,script)
+     assert.match(value,/PG-1042.*₹2,499.*₹1,500.*₹999/)
+   }
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+   await message.fill(code+' edit')
+ }
+ await language.selectOption('ta')
+ assert.equal(await message.inputValue(),'ta edit')
  await language.selectOption('hi')
  assert.match(await message.inputValue(),/Namaste/)
  await language.selectOption('mr')
@@ -65,6 +81,11 @@ try{
  await ask('case १०४३')
  await ask('draft')
  await p.getByText('More evidence needed',{exact:false}).waitFor()
+ for(const code of Object.keys(scripts)){
+   await language.selectOption(code)
+   assert.equal(await p.locator('textarea').count(),0)
+   assert.doesNotMatch(await p.locator('.transcript span[lang="'+code+'"]').last().innerText(),/₹|undefined/)
+ }
  assert.equal(await p.locator('textarea').count(),0)
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await language.selectOption('hi')

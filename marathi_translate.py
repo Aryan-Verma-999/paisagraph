@@ -5,13 +5,20 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 CACHE = Path(__file__).parent / ".cache" / "translate"
+SCRIPTS = {
+    "mr-IN": "[अ-ह]", "hi-IN": "[अ-ह]", "bn-IN": "[অ-হ]", "gu-IN": "[અ-હ]",
+    "kn-IN": "[ಅ-ಹ]", "ml-IN": "[അ-ഹ]", "or-IN": "[ଅ-ହ]", "pa-IN": "[ਅ-ਹ]",
+    "ta-IN": "[அ-ஹ]", "te-IN": "[అ-హ]",
+}
 SOURCES = {
     "answer": "PG-1042 (2026-10-18): ₹2,499 was due. ₹1,500 was credited. ₹999 remains unpaid. The records do not explain the delay.",
     "draft": "PG-1042 (2026-10-18): Of the ₹2,499 refund, I received ₹1,500. Please share the status and reference for the remaining ₹999.",
 }
 
 
-def translate(text: str, *, api_key: str, cache=None) -> str:
+def translate(text: str, *, api_key: str, cache=None, target="mr-IN") -> str:
+    if target not in SCRIPTS:
+        raise ValueError("Unsupported translation target")
     if not text.strip() or not api_key.strip():
         raise ValueError("Text and key required")
     request = Request(
@@ -19,7 +26,7 @@ def translate(text: str, *, api_key: str, cache=None) -> str:
         data=json.dumps({
             "input": text,
             "source_language_code": "en-IN",
-            "target_language_code": "mr-IN",
+            "target_language_code": target,
             "model": "sarvam-translate:v1",
             "numerals_format": "international",
         }).encode(),
@@ -29,12 +36,12 @@ def translate(text: str, *, api_key: str, cache=None) -> str:
         raw = response.read()
     if cache:
         cache.write_bytes(raw)
-    return validate(text, json.loads(raw).get("translated_text"))
+    return validate(text, json.loads(raw).get("translated_text"), target)
 
 
-def validate(text, result):
-    if not isinstance(result, str) or not re.search("[ऀ-ॿ]", result):
-        raise ValueError("Missing Devanagari translation")
+def validate(text, result, target="mr-IN"):
+    if not isinstance(result, str) or not re.search(SCRIPTS[target], result):
+        raise ValueError("Missing expected script")
     if _facts(text) != _facts(result):
         raise ValueError("Translation changed case details")
     return result
@@ -48,9 +55,9 @@ def _facts(text):
     )
 
 
-def translate_case(answer, draft, *, api_key):
-    return (translate(answer, api_key=api_key),
-            translate(draft, api_key=api_key) if draft else None)
+def translate_case(answer, draft, *, api_key, target="mr-IN"):
+    return (translate(answer, api_key=api_key, target=target),
+            translate(draft, api_key=api_key, target=target) if draft else None)
 
 
 # Reviewed synthetic translations. Never apply these to other cases or uploads.

@@ -114,6 +114,8 @@ def run(req,action,upload=None,ledger=None):
         if tool=='investigate_refund':answer+=" वजह रिकॉर्ड में नहीं है। क्या मैं फॉलो अप ड्राफ्ट बनाऊँ?"
     mr = marathi(case, tool, status, promise, paid, due, summary, draft)
     return dict(case=case,tool=tool,nodes=nodes,due=due,status=status,answer=answer,draft=draft,mr=mr,
+                amounts=dict(promised=money(promise), credited=money(paid)) if verified and not summary else None,
+                needs_match=case in ORDERS and not verified and ledger.nodes[case]["covered"],
                 value=money(due) if due is not None else "Unknown",
                 summary=summary)
 

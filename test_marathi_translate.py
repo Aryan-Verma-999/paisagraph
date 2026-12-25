@@ -17,6 +17,17 @@ def reply(text):
 
 @patch("marathi_translate.urlopen")
 class MarathiTests(unittest.TestCase):
+    def test_other_targets(self, post):
+        for code, word in zip("bn gu kn ml or pa ta te hi".split(),
+                              "বাকি બાકી ಬಾಕಿ ബാക്കി ବାକି ਬਾਕੀ மீதம் బాకీ बाकी".split()):
+            target = code + "-IN"
+            sample = f"PG-1042 2026-10-18 {word} ₹999"
+            post.return_value = reply(sample)
+            source = "PG-1042 2026-10-18 outstanding ₹999"
+            self.assertEqual(translate_case(source, None, api_key="mock", target=target)[0], sample)
+            self.assertEqual(json.loads(post.call_args.args[0].data)["target_language_code"], target)
+        self.assertEqual(post.call_count, 9)
+
     def test_pair(self, post):
         post.side_effect = [reply(MR), reply(REMINDER)]
         self.assertEqual(translate_case(ANSWER, DRAFT, api_key="mock"), (MR, REMINDER))

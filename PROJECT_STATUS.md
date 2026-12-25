@@ -83,7 +83,7 @@ Report microphone-end to first audible reply at p50 and p95 separately from serv
 See the [setup guide](README.md) and [environment template](.env.example). Real-time operation requires `SARVAM_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` on the server. A Sarvam key alone enables the manual voice path. Local Sarvam key present but unverified. LiveKit settings absent.
 
 - [Desktop investigation](output/playwright/voice-case-1440.png) · [Mobile investigation](output/playwright/voice-case-390.png)
-- [Design system](DESIGN.md) · [System architecture](docs/PaisaGraph-HLD.svg) · [Combined engineering reference](docs/PaisaGraph-Design.pdf)
+- [Design system](DESIGN.md) · [Target design](docs/PaisaGraph-HLD.svg) · [Combined engineering reference](docs/PaisaGraph-Design.pdf)
 - [Editable HLD](docs/PaisaGraph-HLD.drawio) · [Editable LLD](docs/PaisaGraph-LLD.drawio)
 - [Financial tools](engine.py) · [API](server.py) · [LiveKit worker](agent.py) · [Document extraction](documents.py)
 
@@ -95,13 +95,13 @@ See the [setup guide](README.md) and [environment template](.env.example). Real-
 - [ ] Confirm final submission instructions on Discord. The leaderboard update form is separate. The [official FAQ](https://www.sarvam.ai/year-end-hackathon/faq) gives a cutoff of **12:00 AM IST on Dec 30**, making Dec 29 the last full day.
 ## Dec 25 pre-live checkpoint
 
-Local baseline b25eeaf. Offline pytest passed 29 tests including mocked voice, provider failures, Hindi speech formatting and case ambiguity. Keyless Chrome checks passed at 1440, 390 and 320 px including clearing after case 8888. Vite built with a 645.54 kB LiveKit chunk warning. Listing preserves the active case but still summarizes fixed demo records.
+Local baseline initial commit. Offline pytest passed 29 tests including mocked voice, provider failures, Hindi speech formatting and case ambiguity. Keyless Chrome checks passed at 1440, 390 and 320 px including clearing after case 8888. Vite built with a 645.54 kB LiveKit chunk warning. Listing preserves the active case but still summarizes fixed demo records.
 
 No paid calls. Push-to-talk SDK retries disabled and successful synthesis cached in process. Transcription and routing are not cached. Ask before the first paid turn and any repeat. Verify audio and Hindi pronunciation before LiveKit.
 
 ## Dec 25 · Saaras checkpoint
 
-Pre-live fixes committed in 4a67558. Test in order: Saaras, 105B, Bulbul, Document AI, Translate, Dictate, Prism, Token Factory, Voice Agents, Content Studio. This sequence supersedes the earlier integration schedule. Keep hosted demo preparation on Dec 28.
+Pre-live fixes committed in the case safeguards commit. Test in order: Saaras, 105B, Bulbul, Document AI, Translate, Dictate, Prism, Token Factory, Voice Agents, Content Studio. This sequence supersedes the earlier integration schedule. Keep hosted demo preparation on Dec 28.
 
 Saaras v4 · Transcript only posts one recording to /api/transcribe and places the text in the editable question field. Do not press Send during transcription verification. Only the latest successful clip digest and transcript are cached in local process memory. No automatic SDK retries. No live calls yet.
 

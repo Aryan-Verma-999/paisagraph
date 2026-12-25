@@ -1,7 +1,9 @@
+import {mkdirSync} from 'node:fs'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {spawn} from 'node:child_process'
 import assert from 'node:assert/strict'
+mkdirSync('output/playwright/runs',{recursive:true})
 const api=spawn(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python',['-m','uvicorn','server:app','--port','8091'],{env:{...process.env,SARVAM_API_KEY:''},stdio:'inherit'})
 const server=await createServer({configFile:false,server:{host:'127.0.0.1',proxy:{'/api':'http://127.0.0.1:8091'}}})
 let browser
@@ -15,7 +17,7 @@ try{
  await p.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'})
  await p.locator('h1').waitFor()
  await p.evaluate(()=>document.fonts.ready)
- const shot=async n=>p.screenshot({path:'output/playwright/voice-'+n+'-'+width+'.png',fullPage:true})
+ const shot=async n=>p.screenshot({path:'output/playwright/runs/voice-'+n+'-'+width+'.png',fullPage:true})
  await shot('start')
  async function ask(q){
  await p.locator('input[aria-label=Question]').fill(q)

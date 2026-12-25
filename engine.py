@@ -1,5 +1,6 @@
 """Case-scoped, read-only tools. Model output selects an operation, never facts."""
 import re
+from marathi_translate import reviewed
 from ledger import ORDERS, reconcile, rows
 from typing import Literal
 import networkx as nx
@@ -75,7 +76,8 @@ def run(req,action,upload=None,ledger=None):
     tool=action.tool
     if case=="unresolved" or tool=="clarify" or re.search("send|भेज दो|bhej do",req.text,re.I):
         return dict(case=case,tool="clarify",nodes=[],due=None,status="CLARIFY",
-                    answer="कृपया सही केस नंबर बताइए।",draft=None,value=None)
+                    answer="कृपया सही केस नंबर बताइए।",draft=None,value=None,
+                    mr=dict(answer="कृपया योग्य केस क्रमांक सांगा.",origin="Local"))
     ledger=ledger if ledger is not None else reconcile(rows(),req.choice)
     g=sample(case,ledger) if case!="upload" else upload
     if g is None:raise ValueError("No upload")
@@ -88,6 +90,7 @@ def run(req,action,upload=None,ledger=None):
     status="INSUFFICIENT_EVIDENCE" if due is None else "PARTIALLY_SETTLED" if due else "SETTLED"
     nodes=[dict(id=k,**v,value=money(v["amount"])) for k,v in g.nodes(data=True) if k in facts and verified]
     draft=None
+    summary=None
     if tool=="list_open_obligations":
         summary=portfolio(ledger)
         parts=[f"{item['case']} में {item['value']}" for item in summary["items"] if item["due"]]
@@ -109,9 +112,42 @@ def run(req,action,upload=None,ledger=None):
     else:
         answer=f"{money(promise)} में से {money(paid)} वापस आए हैं। {money(due)} बाकी हैं।"
         if tool=='investigate_refund':answer+=" वजह रिकॉर्ड में नहीं है। क्या मैं फॉलो अप ड्राफ्ट बनाऊँ?"
-    return dict(case=case,tool=tool,nodes=nodes,due=due,status=status,answer=answer,draft=draft,
+    mr = marathi(case, tool, status, promise, paid, due, summary, draft)
+    return dict(case=case,tool=tool,nodes=nodes,due=due,status=status,answer=answer,draft=draft,mr=mr,
                 value=money(due) if due is not None else "Unknown",
-                summary=portfolio(ledger) if tool=="list_open_obligations" else None)
+                summary=summary)
+
+
+def marathi(case, tool, status, promise, paid, due, summary, draft):
+    origin = "Local"
+    message = None
+    example = case == "PG-1042" and (promise, paid, due) == (249900, 150000, 99900)
+    if summary:
+        parts = ", ".join(f"{row['case']} मध्ये {row['value']}" for row in summary["items"] if row["due"])
+        answer = f"एकूण खात्रीशीर थकबाकी {summary['value']} आहे. {parts}. अपूर्ण प्रकरणे वगळली आहेत."
+    elif status == "AMBIGUOUS":
+        answer = "CR-04 कोणत्या ऑर्डरसाठी आहे? PG-1045 चे बूट की PG-1046 चे जॅकेट?"
+    elif due is None:
+        answer = ("कृपया बँकेचा परतावा संदर्भ क्रमांक द्या. ऑर्डर जुळलेली नाही."
+                  if case in ("PG-1045", "PG-1046")
+                  else "कृपया पूर्ण बँक स्टेटमेंट द्या. थकबाकी किंवा विलंबाची पुष्टी करता येत नाही.")
+    elif not due:
+        answer = "पूर्ण परतावा मिळाला आहे. थकबाकी नाही."
+    elif draft:
+        answer = f"{money(due)} साठी मसुदा तयार आहे. काहीही पाठवलेले नाही."
+        message = f"नमस्कार, {money(promise)} पैकी {money(paid)} मिळाले. उर्वरित {money(due)} ची स्थिती आणि संदर्भ कृपया कळवा."
+        if example:
+            message, origin = reviewed("draft")
+    elif tool == "get_evidence_chain":
+        answer = f"परताव्याची पुष्टी {money(promise)} ची आहे. स्टेटमेंटमध्ये {money(paid)} जमा झाले आहेत. दोन्ही पुरावे पाहू शकता."
+    else:
+        answer = f"{money(promise)} पैकी {money(paid)} मिळाले. {money(due)} बाकी आहेत."
+        if tool == "investigate_refund":
+            answer += " विलंबाचे कारण नोंदीत नाही."
+            if example:
+                answer, origin = reviewed("answer")
+            answer += " पाठपुराव्यासाठी मसुदा तयार करू का?"
+    return dict(answer=answer, draft=message, origin=origin)
 
 
 def resolve(req):

@@ -20,7 +20,7 @@ function Signal({level}){
  })}</div>
 }
 function App(){
- const [config,setConfig]=useState({}),[mode,setMode]=useState('text'),[phase,state]=useState('Ready'),[log,update]=useState([]),[fact,show]=useState(null),[error,warn]=useState(''),[text,type]=useState(''),[level,meter]=useState(0),[draft,edit]=useState(''),[source,inspect]=useState(null)
+ const [config,setConfig]=useState({}),[mode,setMode]=useState('text'),[phase,state]=useState('Ready'),[log,update]=useState([]),[fact,show]=useState(null),[error,warn]=useState(''),[text,type]=useState(''),[level,meter]=useState(0),[original,edit]=useState(''),[source,inspect]=useState(null)
  const [partial,caption]=useState("")
  const live=useRef({}),ref=useRef(),scroll=useRef(),dialog=useRef()
  const [docMode,setDocMode]=useState("mock")
@@ -37,7 +37,11 @@ function App(){
   caption("");meter(0);state('Ready')
  }
  function fail(e){end();warn(e.message||'Unable to start. Try text instead.')}
+ const [mr,setMr]=useState(false),[mrEdit,setMrEdit]=useState(null)
+ const useMarathi=mr&&!!fact?.mr?.draft
+ const draft=useMarathi?(mrEdit??fact.mr.draft):original
  function receive(data){
+  setMrEdit(null)
   setOrigin(data.model||data.transcription==='live'||data.synthesis==='live'?'Live':data.origin==='cached'||data.case==='upload'&&docMode==='cached'?'Cached':'Demo data')
   if(data.tool==='clarify'){
    dialog.current?.close();inspect(null);show(null);edit('');caption('')
@@ -207,8 +211,12 @@ function App(){
  {busy&&<p className="hint" role="status">{phase} · {phase==='Listening'&&mode!=='live'?'Tap stop to finish recording':'Voice session'}</p>}
  {error&&<p role="alert">{error}</p>}
  {partial&&<p lang="hi">{partial}</p>}
+ <label className="top">Answers &amp; drafts
+ <select value={mr?'mr':'hi'} onChange={e=>setMr(e.target.value==='mr')}>
+ <option value="hi">Hindi</option><option value="mr" lang="mr">मराठी</option>
+ </select></label>
  <div className="transcript" ref={scroll} role="log">
- {!log.length?<><b>Try asking</b><button disabled={busy} onClick={()=>ask('Mera refund abhi tak kyun nahi aaya?')}>Mera refund abhi tak kyun nahi aaya?</button></>:log.map((v,i)=><div key={i}><b>You</b>{v.text}<b>PaisaGraph {v.ms!=null&&<small> · {v.model?'Sarvam 105B': 'Local'} {v.route_ms!=null&&<> {v.route_ms} ms · Graph {v.graph_ms} ms · </>}Turn {v.ms||'<1'} ms</small>}</b>{v.synthesis&&<small>Saaras {v.transcription} {v.stt_ms} ms · Bulbul v4 Flash {v.synthesis} {v.tts_ms} ms</small>}<span lang="hi">{v.answer}</span></div>)}</div>
+ {!log.length?<><b>Try asking</b><button disabled={busy} onClick={()=>ask('Mera refund abhi tak kyun nahi aaya?')}>Mera refund abhi tak kyun nahi aaya?</button></>:log.map((v,i)=><div key={i}><b>You</b>{v.text}<b>PaisaGraph {v.ms!=null&&<small> · {v.model?'Sarvam 105B': 'Local'} {v.route_ms!=null&&<> {v.route_ms} ms · Graph {v.graph_ms} ms · </>}Turn {v.ms||'<1'} ms</small>}</b>{v.synthesis&&<small>Saaras {v.transcription} {v.stt_ms} ms · Bulbul v4 Flash {v.synthesis} {v.tts_ms} ms</small>}{mr&&v.mr?<><small> ? {v.mr.origin}</small><span lang="mr">{v.mr.answer}</span></>:<span lang="hi">{v.answer}</span>}</div>)}</div>
  <form onSubmit={e=>{e.preventDefault();ask(text)}}><input ref={ref} aria-label="Question" disabled={busy} value={text} maxLength={600} onChange={e=>type(e.target.value)} placeholder="Ask about a refund…"/><button type="button" className="microphone" disabled={busy&&!voice&&phase!=='Connecting'} aria-label={busy?(phase==='Listening'&&mode!=='live'?'Finish recording':'End conversation'):'Record question'} title={busy?'Stop':'Record question'} onClick={()=>!busy?start(mode==='text'&&config.voice?'ptt':mode):mode!=='live'&&phase==='Listening'?live.current.stop():end()}>
  {busy?<Square size={19}/>:<Mic size={22}/>}</button><button disabled={busy||!text.trim()} aria-label="Send question"><ArrowUp/></button></form>
  </section>
@@ -218,7 +226,7 @@ function App(){
  <h2>{fact.value} {fact.due===null?'balance':'outstanding'}</h2><small>{fact.status==='PARTIALLY_SETTLED'?'Partly refunded':fact.status.replaceAll('_',' ')+' · '+fact.tool.replaceAll('_',' ')}</small>
  {fact.nodes.map((n,index)=><React.Fragment key={n.id}>{index>0&&<ArrowDown/>}<button className="node" onClick={()=>{inspect(n);dialog.current.showModal()}}><FileText/>{n.label}<strong>{n.value}</strong></button></React.Fragment>)}
  <div className="gap"><Link2Off/>{fact.due===null?'More evidence needed':'Not yet received'} <strong>{fact.value}</strong></div>
- {draft!==''||fact.draft?<><textarea aria-label="Recovery draft" value={draft} onChange={e=>edit(e.target.value)}/><button onClick={()=>navigator.clipboard.writeText(draft).then(()=>warn('Copied. Nothing sent.')).catch(()=>warn('Select the draft to copy manually.'))}><Copy/>Copy draft</button></>:fact.due>0&&<button disabled={busy} onClick={()=>ask('Prepare recovery draft')}>Prepare recovery draft</button>}
+ {draft!==''||fact.draft?<><textarea aria-label="Recovery draft" lang={useMarathi?"mr":"hi"} value={draft} onChange={e=>(useMarathi?setMrEdit:edit)(e.target.value)}/><button onClick={()=>navigator.clipboard.writeText(draft).then(()=>warn('Copied. Nothing sent.')).catch(()=>warn('Select the draft to copy manually.'))}><Copy/>Copy draft</button></>:fact.due>0&&<button disabled={busy} onClick={()=>ask('Prepare recovery draft')}>Prepare recovery draft</button>}
  </>}
  {!config.single&&<div className="docTools"><label>Document AI <select disabled={busy} value={docMode} onChange={e=>{setDocMode(e.target.value);if(context.current.case==='upload'){show(null);edit('');update([]);context.current={choice:context.current.choice,case:'unresolved',offer:false,document:''}}}}>
  <option value="mock">Mock extraction</option><option value="cached">Cached live extraction</option></select></label>
